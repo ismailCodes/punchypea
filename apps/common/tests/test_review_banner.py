@@ -9,6 +9,7 @@ is a timestamp on the user, and the next login's ``last_login`` overtakes it.
 import tempfile
 from io import BytesIO
 
+from django.conf import settings
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -25,10 +26,11 @@ from apps.social_accounts.models import SocialAccount
 from apps.workspaces.models import Workspace
 
 # The card's class also appears in base.html's pre-paint CSS, so match its copy.
-BANNER = "Enjoying BrightBean?"
-TRUSTPILOT_URL = "https://www.trustpilot.com/review/brightbean.xyz"
+BANNER = f"Enjoying {settings.BRAND_NAME}?"
+REVIEW_URL = "https://reviews.example.com/product"
 
 
+@override_settings(BRAND_REVIEW_URL=REVIEW_URL)
 class ReviewBannerTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
@@ -70,11 +72,18 @@ class ReviewBannerTests(TestCase):
         self._connect(self.ws, status=SocialAccount.ConnectionStatus.DISCONNECTED)
         self.assertNotContains(self._workspace_page(), BANNER)
 
+    def test_hidden_when_review_url_is_unconfigured(self):
+        self._connect(self.ws)
+        with override_settings(BRAND_REVIEW_URL=""):
+            resp = self._workspace_page()
+            self.assertEqual(resp.status_code, 200)
+            self.assertNotContains(resp, BANNER)
+
     def test_shown_with_a_connected_channel(self):
         self._connect(self.ws)
         resp = self._workspace_page()
         self.assertContains(resp, BANNER)
-        self.assertContains(resp, f'href="{TRUSTPILOT_URL}" target="_blank"')
+        self.assertContains(resp, f'href="{REVIEW_URL}" target="_blank"')
         self.assertContains(resp, reverse("accounts:dismiss_review_banner"))
 
     def test_channel_in_another_workspace_counts(self):

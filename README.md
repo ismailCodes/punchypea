@@ -1,66 +1,52 @@
 <p align="center">
-  <a href="https://github.com/brightbeanxyz/brightbean-studio">
-    <img src=".github/assets/brightbean-studio-logo.webp" alt="BrightBean Studio" width="280">
-  </a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/logo.svg">
+    <img src=".github/assets/logo.svg" alt="PunchyPea" width="248">
+  </picture>
 </p>
 
 <p align="center">
-  <strong>Open-source social media management for creators, agencies, and SMBs.</strong>
+  <strong>Open-source social media scheduling, approvals, analytics, and unified inbox studio.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/brightbeanxyz/brightbean-studio/actions/workflows/ci.yml"><img src="https://github.com/brightbeanxyz/brightbean-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-indigo.svg" alt="License: AGPL-3.0"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-blue.svg" alt="Python 3.12+"></a>
-  <a href="https://www.djangoproject.com/"><img src="https://img.shields.io/badge/Django-5.x-green.svg" alt="Django 5.x"></a>
+  <a href="https://www.djangoproject.com/"><img src="https://img.shields.io/badge/Django-5.x-emerald.svg" alt="Django 5.x"></a>
 </p>
 
 <p align="center">
-  <a href="https://brightbean.xyz/studio/"><img src="https://img.shields.io/badge/Free%20hosted%20version-brightbean.xyz%2Fstudio-FFB300?style=for-the-badge" alt="Free hosted version at brightbean.xyz/studio"></a>
+  <em>Community fork of <a href="https://github.com/brightbeanxyz/brightbean-studio">BrightBean Studio</a> · GNU AGPL-3.0.</em>
 </p>
 
 ---
 
-## About BrightBean Studio
+## About PunchyPea
 
-BrightBean Studio is an open-source, self-hostable social media management platform built for creators, agencies and SMBs. It does what Sendible, SocialPilot, or ContentStudio do, but free and without per-seat, per-channel, or per-workspace limits. Plan, compose, schedule, approve, publish, and monitor content across Facebook, Instagram, LinkedIn, TikTok, YouTube, Pinterest, Threads, Bluesky, Google Business Profile, Mastodon, and DEV.to from a single multi-workspace dashboard.
+PunchyPea (PunchyPea Studio) is an open-source, self-hostable social media management platform built for creators, agencies, and teams. Plan, compose, schedule, approve, publish, and monitor content across Facebook, Instagram, LinkedIn, TikTok, YouTube, Pinterest, Threads, Bluesky, Google Business Profile, Mastodon, and DEV.to from a single multi-workspace dashboard.
 
-It's for people managing many client accounts under one roof who'd rather own their social stack than pay $100–300/month to a SaaS vendor. Every feature is available to every user. No paid tier, no feature gate, no upsell.
+Every feature is available out of the box with no per-seat, per-channel, or per-workspace limits. All platform integrations talk directly to official first-party APIs using your own developer credentials, so there is no aggregator middleman, no vendor lock-in, and no third party sitting between you and your data.
 
-A free hosted version is available at [brightbean.xyz/studio](https://brightbean.xyz/studio/). You can also deploy it yourself with a one-click button on Heroku, Render, or Railway, run it on your own VPS via Docker, or run it locally. All platform integrations talk directly to the official first-party APIs using your own developer credentials, so there's no aggregator middleman, no vendor lock-in, and no third party sitting between you and your data.
+> **Centralized rebranding:** Application name, tagline, support email, source repository URL, and SVG brand mark are centralized in [`config/brand.py`](config/brand.py) (and overridable via `APP_*` environment variables) alongside CSS design tokens in [`theme/static_src/src/styles.css`](theme/static_src/src/styles.css).
 
 ## Features
 
 | | |
 |---|---|
 | **Multi-workspace & teams** | Unlimited orgs → workspaces → members. Granular RBAC with custom roles, invitations, and a separate Client role for external collaborators. |
-| **Content composer** | Rich editor with per-platform caption/media overrides, version history, reusable templates, content categories & tags, a Kanban idea board. |
-| **Calendar & scheduling** | Visual calendar with recurring weekly posting slots per account and named queues that auto-assign posts to the next available slot. |
-| **Publishing engine** | Direct first-party API integrations (no aggregator), automatic retries, per-account rate-limit tracking, and a 90-day publish audit log. |
-| **Approval workflows** | Configurable stages (none / optional / internal / internal + client), threaded internal & external comments, reminders, and a full audit trail. |
-| **Unified social inbox** | Comments, mentions, DMs, and reviews from every connected platform in one place, with sentiment analysis, assignments, threaded replies, and historical backfill. |
-| **Analytics** | Per-post and channel-level performance from every connected platform's native API, with KPI cards, 7/30/90-day trend charts, and a sortable all-posts table for views, engagement, follower growth, reach, and watch time. |
-| **Media library** | Org- and workspace-scoped libraries with nested folders, auto-generated platform-optimized variants, alt text, and built-in Unsplash stock-photo search in the composer. |
+| **Content composer & Idea board** | Rich editor with per-platform caption/media overrides, version history, reusable templates, categories & tags, Kanban idea board, full-page markdown-lite Idea Reader, and an optional configurable column readiness gate (`IDEA_GATE_*`). |
+| **Calendar & scheduling** | Visual month/week/day calendar + full-width Publish List mode, recurring weekly posting slots, named queues, `L`/`S`/`P` media format badges, mobile-friendly chips, and a browser-persisted Hide/Show titles privacy toggle. |
+| **YouTube schedule sync** | `sync_youtube_schedule` mirrors remote YouTube `privacy` and `publishAt` timestamps onto uploaded posts so scheduled YouTube videos appear in Queue and on the calendar go-live date. |
+| **Publishing engine** | Direct first-party API integrations, automatic retries, configurable YouTube default category (`YOUTUBE_DEFAULT_CATEGORY_ID`), per-account rate-limit tracking, and a 90-day publish audit log. |
+| **Approval workflows & video previews** | Configurable approval stages, inline video preview modal backed by HTTP byte-range streaming (`206 Partial Content`), `make_previews` 720p review transcoding, `Short`/`Long` duration tags, and threaded internal/external comments. |
+| **Unified social inbox** | Comments, mentions, DMs, and reviews in one feed, with sentiment analysis, assignments, threaded replies, historical backfill, and bulk **Select all** across loaded rows. |
+| **Analytics** | Per-post and channel-level performance from native APIs, KPI cards, 7/30/90-day trend charts, and sortable post tables. |
+| **Media library** | Org- and workspace-scoped libraries with nested folders, configurable video upload ceiling (`MEDIA_LIBRARY_MAX_VIDEO_SIZE`), auto-generated platform variants, and Unsplash search. |
 | **Client portal** | Passwordless 30-day magic-link access so clients can approve or reject posts without creating an account. |
 | **Notifications** | In-app, email, and webhook delivery with per-user preferences for every event type. |
-| **Security & ops** | Encrypted token & credential storage, Google SSO, Sentry support, and a 14-day org-deletion grace period for non-YouTube data. YouTube connections and copied API data are removed immediately when deletion is requested. 2FA (TOTP) is on the roadmap. |
-| **White-label friendly** | Per-workspace branding (logo, colors) and workspace defaults for hashtags, first comments, and posting templates. |
-
-### A quick look
-
-<table>
-  <tr>
-    <td colspan="2"><img src=".github/assets/BrightBean%20Studio%20Calendar.webp" alt="Calendar view"><br><sub><b>Visual calendar</b> - drag-and-drop scheduling with recurring slots and queues.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src=".github/assets/BrightBean%20Studio%20Post%20Editor.webp" alt="Post editor"><br><sub><b>Post editor</b> - composer with per-platform overrides and previews.</sub></td>
-    <td width="50%"><img src=".github/assets/BrightBean%20Studio%20Idea%20Kanban%20Board.webp" alt="Idea kanban board"><br><sub><b>Idea board</b> - Kanban workflow to keep track of all your post ideas.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src=".github/assets/BrightBean%20Social%20Media%20Platforms.webp" alt="Connected platforms"><br><sub><b>Connect anything</b> - 10+ first-party integrations, no aggregator.</sub></td>
-    <td width="50%"><img src=".github/assets/BrightBean%20Studio%20Analytics.webp" alt="Analytics dashboard"><br><sub><b>Performance analytics</b> - per-post and channel-level metrics with KPI cards and trend charts.</sub></td>
-  </tr>
-</table>
+| **Agent API & MCP** | REST API (`/api/v1/`, including `/api/v1/ideas/*`) and MCP server (`/api/v1/mcp`) with scoped bearer tokens and OAuth 2.1 PKCE support. |
+| **White-label & AGPL-3.0** | Centralized brand config (`config/brand.py`), refined Slate/Indigo/Emerald design system, per-workspace logos, and prominent AGPL-3.0 Section 13 source attribution. |
 
 ## Supported Platforms
 
@@ -82,17 +68,9 @@ A free hosted version is available at [brightbean.xyz/studio](https://brightbean
 
 ---
 
-### Hosted Version
+### Self-Hosting & Deployment Options
 
-A free hosted version of Brightbean Studio is available at [brightbean.xyz/studio](https://brightbean.xyz/studio/). It runs the same codebase as this repository, with no setup or maintenance required.
-
-If you'd rather self-host, choose one of the options below.
-
-### One-Click Deploy
-
-| Heroku | Render | Railway |
-|:------:|:------:|:-------:|
-| [![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy?template=https://github.com/brightbeanxyz/brightbean-studio) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/brightbeanxyz/brightbean-studio) | [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/brightbean-studio?referralCode=brightbean) |
+Deploy PunchyPea on any Docker host, VPS, or PaaS using `.env.example` as your starting configuration.
 
 After deploying, set these environment variables in your platform's dashboard:
 
@@ -125,12 +103,12 @@ For social media API keys, see [Platform Credentials](#platform-credentials). Fu
 ## Quick Start (Docker)
 
 ```bash
-git clone https://github.com/brightbeanxyz/brightbean-studio.git
-cd brightbean-studio
+git clone https://github.com/ismailCodes/punchypea.git
+cd punchypea
 cp .env.example .env
 ```
 
-Edit `.env` - change `DATABASE_URL` to point to the Docker service name:
+Edit `.env` — set strong secrets (`SECRET_KEY`, `ENCRYPTION_KEY_SALT`) and point `DATABASE_URL` to the Docker service name:
 
 ```
 DATABASE_URL=postgres://postgres:postgres@postgres:5432/brightbean
@@ -167,8 +145,8 @@ Run everything natively - no Docker, no PostgreSQL install. Uses SQLite for the 
 **1. Clone and configure**
 
 ```bash
-git clone https://github.com/brightbeanxyz/brightbean-studio.git
-cd brightbean-studio
+git clone https://github.com/ismailCodes/punchypea.git
+cd punchypea
 cp .env.example .env
 ```
 
@@ -275,11 +253,12 @@ ruff format .
 
 ```bash
 # On your server:
-git clone https://github.com/brightbeanxyz/brightbean-studio.git
-cd brightbean-studio
+git clone https://github.com/ismailCodes/punchypea.git
+cd punchypea
 cp .env.example .env
 # Edit .env:
 #   SECRET_KEY=<generate a random 50+ char string>
+#   ENCRYPTION_KEY_SALT=<generate a random 32+ char string>
 #   DEBUG=false
 #   ALLOWED_HOSTS=yourdomain.com
 #   APP_URL=https://yourdomain.com
@@ -305,7 +284,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 | Platform | Config file | Notes |
 |----------|-------------|-------|
 | **Heroku** | `Procfile` + `app.json` | Deploy-button ready. Must use Basic+ dynos (Eco dynos break the worker). |
-| **Railway** | `railway.toml` | The [one-click template](https://railway.com/deploy/brightbean-studio) provisions three services: web (Gunicorn, runs `migrate` on startup), worker (`python manage.py run_studio_worker`), and managed PostgreSQL. The web service's startup `migrate` fires the `post_migrate` hooks that register the recurring tasks, so scheduling works out of the box. |
+| **Railway** | `railway.toml` | Dockerfile-based deployment provisioning web (Gunicorn, runs `migrate` on startup), worker (`python manage.py run_studio_worker`), and managed PostgreSQL. The web service's startup `migrate` fires the `post_migrate` hooks that register recurring tasks, so scheduling works out of the box. |
 | **Render** | `render.yaml` | Blueprint with web, worker, PostgreSQL. Must use paid tier. |
 
 All platforms with ephemeral filesystems require `STORAGE_BACKEND=s3` - see `.env.example` for S3 configuration.
@@ -372,8 +351,9 @@ being loud about.
 ## Project Structure
 
 ```
-brightbean-studio/
+punchypea/
 ├── config/
+│   ├── brand.py               # Centralized brand, tagline, and AGPL source URL
 │   ├── settings/
 │   │   ├── base.py            # Shared settings
 │   │   ├── development.py     # Local dev overrides
@@ -417,7 +397,7 @@ brightbean-studio/
 
 To connect social media accounts, you need API credentials from each platform's developer portal. You can set these via environment variables in `.env` (see `.env.example`) or, per organization, through the Django admin at `{APP_URL}/admin/` → **Credentials → Platform credentials** (superuser only). If a platform is configured in both places, the `.env` value takes precedence.
 
-**Admin UI access (superuser only):** The Django admin at `{APP_URL}/admin/` (for example `https://brightbean.example.com/admin/`) is restricted to superuser accounts — only a superuser can view or edit platform credentials there. If you don't already have one, create a superuser, then sign in and open **Credentials → Platform credentials**:
+**Admin UI access (superuser only):** The Django admin at `{APP_URL}/admin/` (for example `https://studio.example.com/admin/`) is restricted to superuser accounts — only a superuser can view or edit platform credentials there. If you don't already have one, create a superuser, then sign in and open **Credentials → Platform credentials**:
 
 ```bash
 python manage.py createsuperuser
@@ -430,7 +410,7 @@ python manage.py createsuperuser
 {APP_URL}/social-accounts/callback/{platform}/
 ```
 
-For example, if your `APP_URL` is `https://brightbean.example.com`, the Facebook redirect URI would be `https://brightbean.example.com/social-accounts/callback/facebook/`.
+For example, if your `APP_URL` is `https://studio.example.com`, the Facebook redirect URI would be `https://studio.example.com/social-accounts/callback/facebook/`.
 
 > **TikTok:** use the slug `social1` instead of `tiktok` — TikTok rejects redirect URIs containing their brand name. See the [TikTok](#tiktok) section.
 
@@ -586,7 +566,7 @@ The Instagram (Direct) connector uses the **Instagram API with Instagram Login**
 
 ### LinkedIn
 
-Brightbean Studio supports two LinkedIn paths. Pick whichever your LinkedIn dev app can obtain - or both, on separate apps.
+PunchyPea supports two LinkedIn paths. Pick whichever your LinkedIn dev app can obtain - or both, on separate apps.
 
 **Path A - Personal-only (any individual developer can do this):**
 
@@ -627,7 +607,7 @@ Brightbean Studio supports two LinkedIn paths. Pick whichever your LinkedIn dev 
    PLATFORM_LINKEDIN_COMPANY_CLIENT_SECRET=your-client-secret
    ```
 
-If you set only the Path B (Company) credentials, Brightbean Studio automatically reuses them for personal connections too - refresh tokens (365-day) and inbox both work. You only need Path A vars if you have a separate Personal-only app.
+If you set only the Path B (Company) credentials, PunchyPea automatically reuses them for personal connections too - refresh tokens (365-day) and inbox both work. You only need Path A vars if you have a separate Personal-only app.
 
 > **Note:** "Sign In with LinkedIn using OpenID Connect" / "Share on LinkedIn" and "Community Management API" are **mutually exclusive** on a single LinkedIn app. You need separate apps for Path A and Path B.
 
@@ -725,19 +705,19 @@ No developer app registration needed. Users connect by entering their Bluesky ha
 
 1. Log in to [Bluesky](https://bsky.app/)
 2. Go to **Settings → Privacy and Security → App Passwords**
-3. Create a new app password and use it when connecting your account in Brightbean Studio
+3. Create a new app password and use it when connecting your account in PunchyPea
 
 ### Mastodon
 
-No developer app registration needed. Brightbean Studio automatically registers an OAuth application on each Mastodon instance when a user connects their account. Users just need to enter their instance URL (e.g., `mastodon.social`).
+No developer app registration needed. PunchyPea automatically registers an OAuth application on each Mastodon instance when a user connects their account. Users just need to enter their instance URL (e.g., `mastodon.social`).
 
 ### DEV.to
 
 No developer app registration needed. Users connect by entering a personal **API key**:
 
 1. Log in to [DEV.to](https://dev.to/) and open **[Settings → Extensions](https://dev.to/settings/extensions)**
-2. Under **DEV Community API Keys**, enter a description (e.g. `Brightbean`) and click **Generate API Key**
-3. Copy the generated key and paste it when connecting your account in Brightbean Studio
+2. Under **DEV Community API Keys**, enter a description (e.g. `PunchyPea`) and click **Generate API Key**
+3. Copy the generated key and paste it when connecting your account in PunchyPea
 
 Posts publish as DEV.to articles (title + Markdown body). The key can be revoked at any time from the same settings page.
 
@@ -774,7 +754,7 @@ It reports the token's granted scopes (a missing `pages_manage_engagement` is wh
 
 ## API & MCP for Agents
 
-BrightBean Studio ships a REST API and an MCP (Model Context Protocol) server so agents and scripts can read analytics, manage media, and create or schedule posts. Both share the same authentication, permission model, rate limits, and audit log. Pick whichever protocol fits your client.
+PunchyPea ships a REST API and an MCP (Model Context Protocol) server so agents and scripts can read analytics, manage media, manage the Ideas Kanban board, and create or schedule posts. Both share the same authentication, permission model, rate limits, and audit log. Pick whichever protocol fits your client.
 
 **Base URL:** `{APP_URL}/api/v1/` (e.g. `https://your-studio.example.com/api/v1/`)
 
@@ -786,7 +766,7 @@ Issue an API key from **Organization → API Keys**. Keys are workspace-scoped, 
 Authorization: Bearer bb_studio_...
 ```
 
-Also send a `User-Agent` header naming your client (e.g. `User-Agent: my-agent/1.0`). Cloudflare's Browser Integrity Check, which is on by default and fronts the hosted `studio.brightbean.xyz`, rejects Python's standard-library default (`Python-urllib/3.x`) with `403` and a plain-text `error code: 1010` body before the request reaches Studio. Any value of your own gets through; `requests`, `httpx`, curl, and Node clients already send one that does.
+Also send a `User-Agent` header naming your client (e.g. `User-Agent: my-agent/1.0`). Deployments fronted by Cloudflare's Browser Integrity Check reject Python's standard-library default (`Python-urllib/3.x`) with `403` and a plain-text `error code: 1010` body before the request reaches the app. Any value of your own gets through; `requests`, `httpx`, curl, and Node clients already send one that does.
 
 Permission keys: `create_posts`, `publish_directly`, `upload_media`, `view_analytics`, `use_inbox`, `reply_from_inbox`. Each endpoint requires the relevant permission; missing permissions return `403`.
 
@@ -826,6 +806,11 @@ Don't poll faster than the data changes. Studio syncs the inbox every 5 minutes 
 | `PATCH` | `/inbox/replies/{reply_id}` | Edit a draft reply | `use_inbox` |
 | `POST` | `/inbox/replies/{reply_id}/send` | Deliver a draft reply to the platform | `reply_from_inbox` |
 | `DELETE` | `/inbox/replies/{reply_id}` | Discard a draft reply | `use_inbox` |
+| `GET` | `/ideas/groups/` | List Ideas board columns and card counts | — |
+| `GET` | `/ideas/` | List ideas (optional `group` or `tag` filter) | — |
+| `GET` | `/ideas/{idea_id}` | Retrieve one idea | — |
+| `POST` | `/ideas/` | Create an idea (enforces optional `IDEA_GATE_*` rules) | `create_posts` |
+| `PATCH` | `/ideas/{idea_id}` | Update an idea or move columns | `create_posts` |
 | `POST` | `/mcp` | JSON-RPC 2.0 endpoint for MCP clients | — |
 
 Post creation, media uploads, and inbox reply creation accept `idempotency_key` (or `Idempotency-Key` header) for safe retries.
@@ -861,18 +846,22 @@ The MCP server lives at `POST {APP_URL}/api/v1/mcp` and speaks JSON-RPC 2.0 over
 
 The server is at `{APP_URL}/api/v1/mcp` and supports two authentication modes — pick whichever your client uses.
 
-**Claude Desktop (and other native OAuth connectors).** In Claude Desktop open **Settings → Connectors → Add custom connector**, name it, and enter the server URL `{APP_URL}/api/v1/mcp`. Claude registers itself (Dynamic Client Registration) and opens a browser to log in to BrightBean Studio and approve access — **no API key required**. Any Studio user can connect; the connection acts with **their own** workspace permissions (read-only roles get the read tools, while posting/scheduling/uploading require the matching permission), operating on their last-active workspace. Requires Studio to be served over a public **https** URL.
+**Claude Desktop (and other native OAuth connectors).** In Claude Desktop open **Settings → Connectors → Add custom connector**, name it, and enter the server URL `{APP_URL}/api/v1/mcp`. Claude registers itself (Dynamic Client Registration) and opens a browser to log in to PunchyPea and approve access — **no API key required**. Any user can connect; the connection acts with **their own** workspace permissions (read-only roles get the read tools, while posting/scheduling/uploading require the matching permission), operating on their last-active workspace. Requires the server to be served over a public **https** URL.
 
 **Claude Code, Cursor, custom agents (static API key).** Point the client at the same URL and send an API key as a Bearer token (`Authorization: Bearer bb_studio_...`). For Claude Code:
 
 ```bash
-claude mcp add --transport http brightbean {APP_URL}/api/v1/mcp \
+claude mcp add --transport http punchypea {APP_URL}/api/v1/mcp \
   --header "Authorization: Bearer bb_studio_..."
 ```
 
-### Pre-built agent skill
+---
 
-Don't want to wire up your own client? The companion [brightbean-studio-agent](https://github.com/brightbeanxyz/brightbean-studio-agent) repository hosts a holistic agent skill that drives BrightBean Studio end-to-end through the REST API and MCP tools documented above.
+## Optional Management Commands & Runtime Config
+
+- **Sync YouTube scheduled go-live times:** `python manage.py sync_youtube_schedule` (safe read-only sync of `privacyStatus` and `publishAt` into `YouTubeSchedule`).
+- **Pre-render 720p approval previews:** `python manage.py make_previews` (transcodes pending-review videos for fast browser previewing and prunes completed ones).
+- **Configurable Kanban column readiness gate:** set `IDEA_GATE_WORKSPACES` and `IDEA_GATE_COLUMN` (plus `IDEA_GATE_REQUIRED_SECTIONS`, `IDEA_GATE_SECTION_ALIASES`, `IDEA_GATE_NO_BLANK_SECTIONS`, `IDEA_GATE_REQUIRED_FIELDS`, and `IDEA_GATE_TEMPLATE_PATH`) to block moves into a target column until required sections/fields are filled.
 
 ---
 
@@ -927,4 +916,4 @@ To report a security vulnerability, see [SECURITY.md](SECURITY.md). Do not open 
 
 ## License
 
-[AGPL-3.0](LICENSE) - see LICENSE for details.
+Community fork of BrightBean Studio, licensed under [GNU AGPL-3.0](LICENSE) — see `LICENSE` for details.

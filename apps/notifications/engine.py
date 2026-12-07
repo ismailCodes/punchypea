@@ -357,6 +357,8 @@ def _dispatch_in_app(delivery: NotificationDelivery) -> None:
 
 def _dispatch_email(delivery: NotificationDelivery) -> None:
     """Send notification email using Django's email backend."""
+    from config.brand import get_brand_dict
+
     notification = delivery.notification
     user = notification.user
 
@@ -364,6 +366,7 @@ def _dispatch_email(delivery: NotificationDelivery) -> None:
         "notification": notification,
         "user": user,
         "app_url": getattr(settings, "APP_URL", "http://localhost:8000"),
+        "brand": get_brand_dict(),
     }
 
     text_content = render_to_string("notifications/email/notification.txt", context)
@@ -757,6 +760,8 @@ def _send_one_digest(user_id, event_type: str | None, *, now, unclaimed) -> bool
 
 def _send_digest_email(user, event_type: str | None, notifications: list) -> None:
     """One email standing in for every notification in the batch."""
+    from config.brand import get_brand_dict
+
     total = len(notifications)
     heading = _digest_heading(event_type, total)
     shown = notifications[:BATCH_MAX_ITEMS]
@@ -769,6 +774,7 @@ def _send_digest_email(user, event_type: str | None, notifications: list) -> Non
         "user": user,
         "date": timezone.now(),
         "app_url": getattr(settings, "APP_URL", "http://localhost:8000"),
+        "brand": get_brand_dict(),
     }
 
     text_content = render_to_string("notifications/email/digest.txt", context)

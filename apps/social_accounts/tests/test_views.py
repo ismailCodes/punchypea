@@ -1157,29 +1157,35 @@ class TestDisconnectConfirmation:
         return " ".join(response.content.decode().split())
 
     def test_youtube_says_access_is_revoked_and_data_deleted(self, authenticated_client, workspace):
+        from django.conf import settings
+
         text = self._card_text(authenticated_client, workspace, "youtube")
 
         assert "Disconnect <strong>Test Channel</strong>?" in text
-        assert "This revokes BrightBean's access to the account." in text
+        assert f"This revokes {settings.BRAND_NAME}'s access to the account." in text
         assert "YouTube data, analytics and copied comments are deleted immediately" in text
         assert "original uploads and posts shared with other channels stay" in text
         assert "Historical data will be preserved" not in text
-        assert "removes the account from BrightBean only" not in text
+        assert f"removes the account from {settings.BRAND_NAME} only" not in text
 
     def test_facebook_says_the_grant_is_kept(self, authenticated_client, workspace):
+        from django.conf import settings
+
         text = self._card_text(authenticated_client, workspace, "facebook")
 
-        assert "This removes the account from BrightBean only." in text
+        assert f"This removes the account from {settings.BRAND_NAME} only." in text
         assert "Facebook &rsaquo; Settings &rsaquo; Apps and Websites" in text
-        assert "deleted from BrightBean" in text
-        assert "revokes BrightBean's access" not in text
+        assert f"deleted from {settings.BRAND_NAME}" in text
+        assert f"revokes {settings.BRAND_NAME}'s access" not in text
 
     def test_a_platform_without_revocation_does_not_claim_it(self, authenticated_client, workspace):
+        from django.conf import settings
+
         text = self._card_text(authenticated_client, workspace, "pinterest")
 
-        assert "remove BrightBean in your Pinterest settings" in text
-        assert "deleted from BrightBean" in text
-        assert "revokes BrightBean's access" not in text
+        assert f"remove {settings.BRAND_NAME} in your Pinterest settings" in text
+        assert f"deleted from {settings.BRAND_NAME}" in text
+        assert f"revokes {settings.BRAND_NAME}'s access" not in text
 
 
 @pytest.mark.django_db

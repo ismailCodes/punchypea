@@ -322,17 +322,21 @@ def test_engagement_rate_built_from_estimated_parts_is_marked_estimated():
 
 
 def test_calculated_note_with_only_the_change_chips():
+    from django.conf import settings
+
     from apps.analytics.services import calculated_metrics_note
 
     note = calculated_metrics_note(SocialAccount(platform="bluesky"), cards=[], engagement=None)
 
     assert note == (
-        "Underlying data comes from Bluesky. The % changes vs. the previous period are calculated by "
-        "BrightBean, not reported by Bluesky."
+        f"Underlying data comes from Bluesky. The % changes vs. the previous period are calculated by "
+        f"{settings.BRAND_NAME}, not reported by Bluesky."
     )
 
 
 def test_calculated_note_names_estimates_and_follower_growth():
+    from django.conf import settings
+
     from apps.analytics.derive import DerivedMetric
     from apps.analytics.services import calculated_metrics_note
 
@@ -346,8 +350,8 @@ def test_calculated_note_names_estimates_and_follower_growth():
     )
 
     assert note == (
-        "Underlying data comes from Instagram. The estimates built from per-post counts, follower growth and "
-        "% changes vs. the previous period are calculated by BrightBean, not reported by Instagram."
+        f"Underlying data comes from Instagram. The estimates built from per-post counts, follower growth and "
+        f"% changes vs. the previous period are calculated by {settings.BRAND_NAME}, not reported by Instagram."
     )
 
 

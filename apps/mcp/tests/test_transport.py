@@ -184,7 +184,9 @@ class TestMcpUrlVariants:
             content_type="application/json",
         )
         assert r.status_code == 200
-        assert r.json()["result"]["serverInfo"]["name"] == "brightbean-studio"
+        from django.conf import settings
+
+        assert r.json()["result"]["serverInfo"]["name"] == settings.BRAND_MCP_SERVER_NAME
 
     def test_get_returns_405_on_both_variants(self, client_with_token):
         # Streamable HTTP permits a plain 405 for GET (we offer no SSE
@@ -208,7 +210,9 @@ class TestProtocolMechanics:
         )
         assert status == 200
         result = body["result"]
-        assert result["serverInfo"]["name"] == "brightbean-studio"
+        from django.conf import settings
+
+        assert result["serverInfo"]["name"] == settings.BRAND_MCP_SERVER_NAME
         assert "protocolVersion" in result
         assert "tools" in result["capabilities"]
 

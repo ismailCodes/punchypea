@@ -42,7 +42,7 @@ Tab switching is HTMX partial swaps only - no full page reload.
 
     <!-- Tab content area (swapped by HTMX on tab/filter changes). -->
     <!-- Initial tab is rendered server-side to avoid a spinner-then-content shift. -->
-    <div id="tab-content" class="mt-4 flex-1 min-h-0 overflow-y-auto flex justify-center [&>*]:w-full [&>*]:max-w-4xl">
+    <div id="tab-content" class="mt-4 flex-1 min-h-0 overflow-y-auto flex justify-center px-2 sm:px-6 [&>*]:w-full">
         {% include initial_tab_template %}
     </div>
 </div>

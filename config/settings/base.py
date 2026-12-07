@@ -3,6 +3,24 @@ from urllib.parse import urlparse
 
 import environ
 
+from config import brand as _brand
+
+# Brand & AGPL attribution settings (sourced from config/brand.py; overridable via APP_* env vars)
+BRAND_NAME = _brand.BRAND_NAME
+BRAND_SHORT_NAME = _brand.BRAND_SHORT_NAME
+BRAND_MONOGRAM = _brand.BRAND_MONOGRAM
+BRAND_SLUG = _brand.BRAND_SLUG
+BRAND_TAGLINE = _brand.BRAND_TAGLINE
+BRAND_SOURCE_URL = _brand.BRAND_SOURCE_URL
+BRAND_LICENSE_NAME = _brand.BRAND_LICENSE_NAME
+BRAND_SUPPORT_EMAIL = _brand.BRAND_SUPPORT_EMAIL
+BRAND_SECURITY_EMAIL = _brand.BRAND_SECURITY_EMAIL
+BRAND_TERMS_URL = _brand.BRAND_TERMS_URL
+BRAND_PRIVACY_URL = _brand.BRAND_PRIVACY_URL
+BRAND_REVIEW_URL = _brand.BRAND_REVIEW_URL
+BRAND_MCP_SERVER_NAME = _brand.BRAND_MCP_SERVER_NAME
+BRAND_USER_AGENT_BASE = _brand.BRAND_USER_AGENT_BASE
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 env = environ.Env(
@@ -61,6 +79,7 @@ LOCAL_APPS = [
     "apps.composer",
     "apps.calendar",
     "apps.publisher",
+    "apps.youtube_sync",
     "apps.notifications",
     "apps.inbox",
     "apps.approvals",
@@ -113,6 +132,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.notifications.context_processors.unread_notification_count",
+                "apps.common.context_processors.brand_context",
                 "apps.common.context_processors.sidebar_context",
                 "apps.onboarding.context_processors.onboarding_checklist",
                 "apps.intelligence.context_processors.intelligence_flag",
@@ -456,7 +476,7 @@ MEDIA_LIBRARY_MAX_IMAGE_SIZE = 20 * 1024 * 1024  # 20MB
 # is the formats that have no draft support (PNG, WebP, GIF) and the edit path,
 # which needs full resolution by definition.
 MEDIA_LIBRARY_MAX_IMAGE_PIXELS = 30_000_000
-MEDIA_LIBRARY_MAX_VIDEO_SIZE = 1024 * 1024 * 1024  # 1GB
+MEDIA_LIBRARY_MAX_VIDEO_SIZE = env.int("MEDIA_LIBRARY_MAX_VIDEO_SIZE", default=1024 * 1024 * 1024)  # 1GB
 MEDIA_LIBRARY_MAX_BULK_UPLOAD = 50
 MEDIA_LIBRARY_THUMBNAIL_SIZE = (400, 400)
 MEDIA_LIBRARY_FFMPEG_TIMEOUT = 300  # 5 minutes
@@ -659,6 +679,17 @@ FACEBOOK_WEBHOOK_VERIFY_TOKEN = env("FACEBOOK_WEBHOOK_VERIFY_TOKEN", default="")
 INSTAGRAM_LOGIN_WEBHOOK_VERIFY_TOKEN = env("INSTAGRAM_LOGIN_WEBHOOK_VERIFY_TOKEN", default="")
 YOUTUBE_WEBHOOK_SECRET = env("YOUTUBE_WEBHOOK_SECRET", default="")
 YOUTUBE_COMPLIANCE_ENFORCEMENT = env.bool("YOUTUBE_COMPLIANCE_ENFORCEMENT", default=False)
+YOUTUBE_DEFAULT_CATEGORY_ID = env("YOUTUBE_DEFAULT_CATEGORY_ID", default="22")
+
+# Generic Ideas board column readiness gate (opt-in per workspace; disabled by default)
+IDEA_GATE_WORKSPACES = [w.strip() for w in env.list("IDEA_GATE_WORKSPACES", default=[]) if w.strip()]
+IDEA_GATE_COLUMN = env("IDEA_GATE_COLUMN", default="").strip()
+IDEA_GATE_TEMPLATE_PATH = env("IDEA_GATE_TEMPLATE_PATH", default="").strip()
+IDEA_GATE_REQUIRED_SECTIONS = [s.strip() for s in env.list("IDEA_GATE_REQUIRED_SECTIONS", default=[]) if s.strip()]
+IDEA_GATE_SECTION_ALIASES = env.json("IDEA_GATE_SECTION_ALIASES", default={})
+IDEA_GATE_NO_BLANK_SECTIONS = [s.strip() for s in env.list("IDEA_GATE_NO_BLANK_SECTIONS", default=[]) if s.strip()]
+IDEA_GATE_REQUIRED_FIELDS = env.json("IDEA_GATE_REQUIRED_FIELDS", default={})
+IDEA_GATE_BLANK_PATTERN = env("IDEA_GATE_BLANK_PATTERN", default=r"\[\s*\??[^\]]{0,12}\]")
 
 # Rate limiting
 RATELIMIT_ENABLE = not DEBUG
@@ -684,7 +715,7 @@ MCP_PUBLIC_BASE_URL = env("MCP_PUBLIC_BASE_URL", default=APP_URL).rstrip("/")
 MCP_OAUTH_ISSUER_URL = env("MCP_OAUTH_ISSUER_URL", default=APP_URL).rstrip("/")
 
 OAUTH2_PROVIDER = {
-    "SCOPES": {"mcp": "Call BrightBean Studio MCP tools on your behalf"},
+    "SCOPES": {"mcp": f"Call {BRAND_NAME} MCP tools on your behalf"},
     "DEFAULT_SCOPES": ["mcp"],
     "PKCE_REQUIRED": True,
     # Restrict ``code_challenge_method`` to ``S256``. django-oauth-toolkit

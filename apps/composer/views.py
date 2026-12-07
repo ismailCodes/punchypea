@@ -2873,6 +2873,12 @@ def idea_create(request, workspace_id):
     else:
         group = IdeaGroup.objects.for_workspace(workspace.id).order_by("position").first()
 
+    from apps.composer.column_gate import refusal
+
+    blocked = refusal(description, workspace.id, group.name if group else "")
+    if blocked:
+        return HttpResponse(blocked, status=409, content_type="text/plain")
+
     has_multi_media_payload = "media_asset_ids" in request.POST
     media_asset_ids = _normalize_media_asset_ids(request.POST.get("media_asset_ids", ""))
 
@@ -2951,6 +2957,13 @@ def idea_edit(request, workspace_id, idea_id):
         group = IdeaGroup.objects.filter(id=group_id, workspace=workspace).first()
         if group:
             idea.group = group
+
+    if str(idea.group_id or "") != previous_group_id:
+        from apps.composer.column_gate import refusal
+
+        blocked = refusal(idea.description, workspace.id, idea.group.name if idea.group else "")
+        if blocked:
+            return HttpResponse(blocked, status=409, content_type="text/plain")
 
     # Handle media attachments:
     # - preferred: ordered media_asset_ids list
@@ -3135,6 +3148,12 @@ def idea_move(request, workspace_id, idea_id):
     if new_group_id:
         group = IdeaGroup.objects.filter(id=new_group_id, workspace=workspace).first()
         if group:
+            if group.id != idea.group_id:
+                from apps.composer.column_gate import refusal
+
+                blocked = refusal(idea.description, workspace.id, group.name)
+                if blocked:
+                    return HttpResponse(blocked, status=409, content_type="text/plain")
             idea.group = group
     else:
         new_status = request.POST.get("status")
@@ -4009,7 +4028,7 @@ def _fetch_feed_events_for_workspace(feeds):
 
     headers = {
         "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1",
-        "User-Agent": "Brightbean RSS Reader/1.0",
+        "User-Agent": f"{settings.BRAND_USER_AGENT_BASE} RSS Reader/1.0",
     }
     all_events = []
     for feed in feeds:
@@ -4113,7 +4132,7 @@ def _validate_rss_url(rss_url):
     """Validate that a URL points to a reachable RSS/Atom XML feed."""
     headers = {
         "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1",
-        "User-Agent": "Brightbean RSS Validator/1.0",
+        "User-Agent": f"{settings.BRAND_USER_AGENT_BASE} RSS Validator/1.0",
     }
     response, _final_url = _safe_fetch_feed(rss_url, headers)
     if response is None:
@@ -4172,7 +4191,7 @@ def feed_add(request, workspace_id):
     name = request.POST.get("name", "").strip()
     website_url = request.POST.get("website_url", "").strip()
     source = request.POST.get("source", "")
-    category = request.POST.get("category", "brightbean-favorites")
+    category = request.POST.get("category", "editors-picks")
     selected_feed_id = request.POST.get("feed_id", "all")
     derived_metadata = {}
 
@@ -4267,7 +4286,7 @@ def feed_delete(request, workspace_id, feed_id):
 def feed_explore(request, workspace_id):
     """Return the explore feeds modal content for a given category."""
     workspace = _get_workspace(request, workspace_id)
-    category = request.GET.get("category", "brightbean-favorites")
+    category = request.GET.get("category", "editors-picks")
     return _render_explore(request, workspace, category)
 
 
@@ -4289,4 +4308,54 @@ def _render_explore(request, workspace, category):
             "active_category": category,
             "curated_feeds": curated,
         },
+    )
+
+
+def _render_idea_body(text):
+    """Render plain-text idea plans into safe HTML headings, bullet lists, and paragraphs."""
+    from django.utils.html import urlize
+    from django.utils.safestring import mark_safe
+
+    out, bullets, para = [], [], []
+
+    def fmt(segment):
+        return urlize(segment.strip(), autoescape=True)
+
+    def flush():
+        if bullets:
+            out.append("<ul>" + "".join(f"<li>{b}</li>" for b in bullets) + "</ul>")
+            bullets.clear()
+        if para:
+            out.append("<p>" + "<br>".join(para) + "</p>")
+            para.clear()
+
+    for raw in (text or "").splitlines():
+        line = raw.rstrip()
+        if not line.strip():
+            flush()
+        elif line.startswith("#"):
+            flush()
+            out.append(f"<h2>{fmt(line.lstrip('#'))}</h2>")
+        elif line.lstrip().startswith("- "):
+            if para:
+                flush()
+            bullets.append(fmt(line.lstrip()[2:]))
+        else:
+            if bullets:
+                flush()
+            para.append(fmt(line))
+    flush()
+    return mark_safe("".join(out))
+
+
+@login_required
+@require_GET
+def idea_page(request, workspace_id, idea_id):
+    """Read an idea's full plan on its own page."""
+    workspace = _get_workspace(request, workspace_id)
+    idea = get_object_or_404(Idea.objects.select_related("group"), id=idea_id, workspace=workspace)
+    return render(
+        request,
+        "composer/idea_page.html",
+        {"workspace": workspace, "idea": idea, "body": _render_idea_body(idea.description)},
     )

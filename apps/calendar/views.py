@@ -174,8 +174,10 @@ def _get_filtered_platform_posts(workspace, request):
     """Return a PlatformPost queryset filtered by calendar query params.
 
     Each row carries an ``effective_at`` annotation that falls back to
-    ``post.scheduled_at`` when the PlatformPost has no per-platform override.
+    ``post.scheduled_at`` and ``post.proposed_publish_at`` (and prioritizes
+    mirrored YouTube schedule timestamps when present).
     """
+    from django.db.models import F
     from django.db.models.functions import Coalesce
 
     qs = (
@@ -185,7 +187,19 @@ def _get_filtered_platform_posts(workspace, request):
         # would fire its own media_attachments + media_asset queries (N+1) on
         # every month/week/day render.
         .prefetch_related("post__media_attachments__media_asset")
-        .annotate(effective_at=Coalesce("scheduled_at", "post__scheduled_at"))
+        # Approved posts have no schedule yet; place them on their proposed date.
+        # Uploaded YouTube videos sit on the day YouTube makes them public.
+        .annotate(
+            effective_at=Coalesce(
+                "yt_schedule__publish_at",
+                "yt_schedule__live_at",
+                "scheduled_at",
+                "post__scheduled_at",
+                "post__proposed_publish_at",
+            ),
+            yt_privacy=F("yt_schedule__privacy"),
+            yt_publish_at=F("yt_schedule__publish_at"),
+        )
     )
 
     # Status filter — editorial status now lives on the PlatformPost itself,
@@ -354,11 +368,13 @@ def _publish_tab_counts(workspace, request):
     reading "12" over a channel-filtered list of 3 is exactly the drift the
     out-of-band refresh exists to prevent.
     """
-    from django.db.models import Exists, OuterRef
+    from django.db.models import Exists, OuterRef, Q
 
-    def _pp(**kwargs):
+    yt_scheduled = Q(status="published", yt_schedule__privacy="private", yt_schedule__publish_at__isnull=False)
+
+    def _pp(*args, **kwargs):
         return _apply_pp_publish_filters(
-            PlatformPost.objects.filter(post__workspace_id=workspace.id, **kwargs), request
+            PlatformPost.objects.filter(*args, post__workspace_id=workspace.id, **kwargs), request
         ).count()
 
     # Approvals is a distinct-Post count (one row per post in the redesigned
@@ -376,10 +392,10 @@ def _publish_tab_counts(workspace, request):
         approvals = approvals.filter(tags__contains=[tag])
 
     return {
-        "queue_count": _pp(status="scheduled"),
+        "queue_count": _pp(Q(status="scheduled") | yt_scheduled),
         "drafts_count": _pp(status="draft"),
         "approvals_count": approvals.distinct().count(),
-        "sent_count": _pp(status__in=["published", "failed"]),
+        "sent_count": _pp(~yt_scheduled, status__in=["published", "failed"]),
     }
 
 
@@ -479,6 +495,7 @@ def _get_tab_context(request, workspace, tab: str) -> dict:
     Used both by `calendar_view` (initial server render) and the four
     `publish_tab_*` HTMX endpoints so the rendering paths stay in sync.
     """
+    from django.db.models import F, Q
     from django.db.models.functions import Coalesce
 
     if tab not in _TAB_TEMPLATES:
@@ -502,10 +519,17 @@ def _get_tab_context(request, workspace, tab: str) -> dict:
     platform_posts: QuerySet[PlatformPost]
     if tab == "queue":
         platform_posts = (
-            PlatformPost.objects.filter(post__workspace_id=workspace.id, status="scheduled")
+            PlatformPost.objects.filter(post__workspace_id=workspace.id)
+            .filter(
+                Q(status="scheduled")
+                | Q(status="published", yt_schedule__privacy="private", yt_schedule__publish_at__isnull=False)
+            )
             .select_related("post__author", "social_account")
             .prefetch_related("post__media_attachments__media_asset")
-            .annotate(effective_at=Coalesce("scheduled_at", "post__scheduled_at"))
+            .annotate(
+                effective_at=Coalesce("yt_schedule__publish_at", "scheduled_at", "post__scheduled_at"),
+                yt_publish_at=F("yt_schedule__publish_at"),
+            )
             .order_by("effective_at", "-post__created_at")
         )
         platform_posts = _apply_pp_publish_filters(platform_posts, request)
@@ -527,6 +551,7 @@ def _get_tab_context(request, workspace, tab: str) -> dict:
                 post__workspace_id=workspace.id,
                 status__in=["published", "failed"],
             )
+            .exclude(Q(status="published", yt_schedule__privacy="private", yt_schedule__publish_at__isnull=False))
             .select_related("post__author", "social_account")
             .prefetch_related("post__media_attachments__media_asset")
             .order_by("-post__scheduled_at", "-post__created_at")

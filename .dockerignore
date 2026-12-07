@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+compose.local.yml
+*.local.yml
+.git
+.venv
+theme/static_src/node_modules
+media
+test_media
+staticfiles
+*.sqlite3

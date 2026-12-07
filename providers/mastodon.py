@@ -144,15 +144,28 @@ class MastodonProvider(SocialProvider):
         Returns a dict with ``client_id`` and ``client_secret``.
         This only needs to be called once per instance.
         """
+        from config.brand import BRAND_NAME, BRAND_SOURCE_URL
+
+        client_name = BRAND_NAME
+        website = BRAND_SOURCE_URL
+        try:
+            from django.conf import settings as django_settings
+
+            if django_settings.configured:
+                client_name = getattr(django_settings, "BRAND_NAME", client_name)
+                website = getattr(django_settings, "BRAND_SOURCE_URL", website)
+        except ImportError:
+            pass
+
         url = f"{instance_url.rstrip('/')}/api/v1/apps"
         resp = self._request(
             "POST",
             url,
             json={
-                "client_name": "Brightbean",
+                "client_name": client_name,
                 "redirect_uris": redirect_uri,
                 "scopes": " ".join(self.required_scopes),
-                "website": "https://brightbean.xyz",
+                "website": website,
             },
         )
         data = resp.json()

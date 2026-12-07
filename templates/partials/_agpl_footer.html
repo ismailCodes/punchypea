@@ -1,0 +1,31 @@
+{% comment %}
+AGPL-3.0 Section 13 source attribution footer.
+Parameters:
+  compact: truthy for tight sidebar placement
+{% endcomment %}
+{% if compact %}
+<div class="px-3 py-2 border-t border-slate-200/80 text-[11px] text-slate-500 flex items-center justify-between gap-2" x-show="!sidebarCollapsed">
+    <span class="truncate">{{ brand.name }} · {{ brand.license_name }}</span>
+    {% if brand.source_url %}
+    <a href="{{ brand.source_url }}"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="font-semibold text-indigo-600 hover:text-indigo-700 underline decoration-indigo-200 underline-offset-2 flex-shrink-0">
+        Source
+    </a>
+    {% endif %}
+</div>
+{% else %}
+<footer class="mt-6 text-center text-xs text-slate-500">
+    <span>{{ brand.name }} · Licensed under {{ brand.license_name }}</span>
+    {% if brand.source_url %}
+    <span aria-hidden="true" class="mx-1.5 text-slate-300">·</span>
+    <a href="{{ brand.source_url }}"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="font-semibold text-indigo-600 hover:text-indigo-700 underline decoration-indigo-200 underline-offset-2">
+        Source
+    </a>
+    {% endif %}
+</footer>
+{% endif %}

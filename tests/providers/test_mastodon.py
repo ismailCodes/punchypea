@@ -436,3 +436,16 @@ def test_retry_ladder_fits_inside_mastodons_idempotency_window():
     per_retry = MEDIA_PROCESSING_TIMEOUT + 120
     assert sum(RETRY_BACKOFF) + MAX_RETRIES * per_retry < IDEMPOTENCY_TTL
     assert len(RETRY_BACKOFF) >= MAX_RETRIES
+
+
+@patch.object(MastodonProvider, "_request")
+def test_register_app_uses_centralized_brand(mock_request, settings):
+    settings.BRAND_NAME = "AcmeSocial"
+    settings.BRAND_SOURCE_URL = "https://example.org/acmesocial"
+    mock_request.return_value = _response(200, {"client_id": "cid", "client_secret": "csec"})
+
+    _provider().register_app(INSTANCE, "https://app.example/callback")
+
+    sent = mock_request.call_args.kwargs["json"]
+    assert sent["client_name"] == "AcmeSocial"
+    assert sent["website"] == "https://example.org/acmesocial"

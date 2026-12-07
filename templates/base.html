@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Brightbean{% endblock %}</title>
+    <title>{% block title %}{{ brand.name }}{% endblock %}</title>
     <link rel="icon" href="{% static 'favicon/favicon.ico' %}" sizes="any">
     <link rel="icon" type="image/svg+xml" href="{% static 'favicon/favicon.svg' %}">
     <link rel="icon" type="image/png" sizes="96x96" href="{% static 'favicon/favicon-96x96.png' %}">
@@ -88,11 +88,11 @@
             padding: 16px 24px; border-top: 1px solid var(--border);
             display: flex; align-items: center; justify-content: flex-end; gap: 8px;
         }
-        .idea-modal-body input.idea-title-input {
-            width: 100%; font-size: 1.25rem; font-weight: 700; color: var(--text-primary);
+        .idea-modal-body .idea-title-input {
+            width: 100%; display: block; resize: none; overflow: hidden; line-height: 1.3; font-family: inherit; field-sizing: content; font-size: 1.25rem; font-weight: 700; color: var(--text-primary);
             border: none; outline: none; padding: 0; margin-bottom: 12px; background: transparent;
         }
-        .idea-modal-body input.idea-title-input::placeholder { color: var(--neutral-300); }
+        .idea-modal-body .idea-title-input::placeholder { color: var(--neutral-300); }
         .idea-modal-body textarea.idea-desc-input {
             width: 100%; min-height: 160px; font-size: 0.875rem; color: var(--text-primary);
             border: none; outline: none; padding: 0; resize: none; background: transparent; line-height: 1.7;
@@ -123,7 +123,7 @@
             cursor: pointer;
             transition: border-color 150ms, background 150ms;
         }
-        .idea-media-zone.drag-over { border-color: var(--primary); background: rgba(var(--primary-rgb, 249, 115, 22), 0.05); }
+        .idea-media-zone.drag-over { border-color: var(--primary); background: rgba(var(--primary-rgb, 79, 70, 229), 0.06); }
         .idea-media-strip-layout {
             margin-top: 16px;
             display: flex;
@@ -182,7 +182,7 @@
         .idea-selected-tags .idea-tag-chip {
             display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 9999px;
             font-size: 0.6875rem; font-weight: 600;
-            background: var(--primary-soft, #FFF7ED); color: var(--primary, #C2410C); border: 1px solid var(--primary-muted, #FED7AA);
+            background: var(--primary-soft, #EEF2FF); color: var(--brand-700, #3730A3); border: 1px solid var(--primary-ring, #C7D2FE);
         }
         .idea-selected-tags .idea-tag-chip button {
             display: flex; align-items: center; justify-content: center;
@@ -316,8 +316,8 @@
                     {% endif %}
                     <span class="flex-1 font-bold text-[0.9375rem] tracking-tight text-stone-900 truncate" x-show="!sidebarCollapsed" x-cloak>{{ sidebar_workspaces.0.name }}</span>
                     {% else %}
-                    <div class="sidebar-logo-mark flex-shrink-0">P</div>
-                    <span class="flex-1 font-bold text-[0.9375rem] tracking-tight text-stone-900 truncate" x-show="!sidebarCollapsed" x-cloak>Brightbean</span>
+                    {% include "partials/_brand_logo.html" with size="sm" %}
+                    <span class="flex-1 font-bold text-[0.9375rem] tracking-tight text-stone-900 truncate" x-show="!sidebarCollapsed" x-cloak>{{ brand.name }}</span>
                     {% endif %}
                     {% endwith %}
                     <svg class="w-4 h-4 text-stone-400 flex-shrink-0 transition-transform" :class="wsOpen && 'rotate-180'" x-show="!sidebarCollapsed" x-cloak fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -482,7 +482,7 @@
                                                 </div>
                                                 <template x-for="tag in filteredCreateTags" :key="tag">
                                                     <label>
-                                                        <input type="checkbox" class="rounded accent-orange-500"
+                                                        <input type="checkbox" class="rounded accent-indigo-600"
                                                                :checked="createSelectedTags.includes(tag)"
                                                                @change="toggleCreateTag(tag)">
                                                         <span x-text="tag"></span>
@@ -503,7 +503,7 @@
                                                 <div class="border-t border-stone-100 px-1 py-1">
                                                     <button type="button" @click="createTagDropdownOpen = false; showCreateTagModal = true; newTagName = createTagSearch; createTagSearch = ''; $nextTick(() => $refs.sidebarNewTagNameInput.focus())"
                                                             class="flex items-center gap-2 w-full px-2.5 py-1.5 text-sm text-stone-600 hover:bg-stone-50 rounded-md cursor-pointer transition-colors">
-                                                        <svg class="w-3.5 h-3.5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                                                         Create new tag
                                                     </button>
                                                 </div>
@@ -528,7 +528,7 @@
 
                                 <!-- Body -->
                                 <div class="idea-modal-body" @click="createGroupDropdownOpen = false; createTagDropdownOpen = false">
-                                    <input type="text" name="title" required class="idea-title-input" placeholder="Give your idea a title">
+                                    <textarea name="title" required rows="1" @keydown.enter.prevent @input="if ($el.value.includes('\n')) $el.value = $el.value.replace(/\n/g, ' '); $el.style.height = 'auto'; $el.style.height = $el.scrollHeight + 'px'" class="idea-title-input" placeholder="Give your idea a title"></textarea>
                                     <textarea name="description" class="idea-desc-input" placeholder="Let it flow... or"></textarea>
                                     <input type="file" name="media" x-ref="sidebarIdeaFileInput" accept="image/*,video/*,.gif" style="display:none" multiple
                                            @change="_handleFileSelect($event)">
@@ -616,7 +616,7 @@
                             <h3 class="text-base font-semibold text-stone-800 mb-4">Create new tag</h3>
                             <input type="text" x-ref="sidebarNewTagNameInput" x-model="newTagName"
                                    @keydown.enter.prevent="createTagFromModal()"
-                                   class="w-full text-sm px-3 py-2.5 rounded-xl border border-stone-200 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 transition-all"
+                                   class="w-full text-sm px-3 py-2.5 rounded-xl border border-stone-200 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all"
                                    placeholder="Tag name...">
                             <div class="flex justify-end gap-2 mt-4">
                                 <button type="button" @click="closeCreateTagModal()"
@@ -741,7 +741,7 @@
                     {% else %}<span class="sidebar-nav-label truncate flex-1 text-stone-400 opacity-60">{{ channel.account_name|default:channel.account_handle }}</span>{% endif %}
                     <form method="post" action="{% url 'social_accounts:reconnect' workspace_id=request.workspace.id account_id=channel.id %}" class="sidebar-nav-label">
                         {% csrf_token %}
-                        <button type="submit" class="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold text-orange-700 bg-orange-50 rounded-full hover:bg-orange-100 transition-colors cursor-pointer" title="Reconnect {{ channel.account_name|default:channel.account_handle }}">
+                        <button type="submit" class="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50 rounded-full hover:bg-indigo-100 transition-colors cursor-pointer" title="Reconnect {{ channel.account_name|default:channel.account_handle }}">
                             Reconnect
                         </button>
                     </form>
@@ -759,7 +759,7 @@
                         <div class="w-4 h-4 flex items-center justify-center rounded-lg bg-stone-100">
                             {% include "partials/_platform_icon.html" with platform=platform_key size="sm" %}
                         </div>
-                        <div class="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full bg-orange-500 flex items-center justify-center ring-1 ring-white">
+                        <div class="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-600 flex items-center justify-center ring-1 ring-white">
                             <svg viewBox="0 0 24 24" fill="none" width="6" height="6" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12H19M12 5V19"/></svg>
                         </div>
                     </div>
@@ -782,6 +782,9 @@
             {% if show_review_banner %}
             {% include "partials/_review_banner.html" %}
             {% endif %}
+
+            <!-- AGPL-3.0 Section 13 source link -->
+            {% include "partials/_agpl_footer.html" with compact=True %}
 
             <!-- Organization footer -->
             <div class="sidebar-org-footer border-t border-stone-100 relative px-3 py-3" x-data="{ orgMenuOpen: false }"
@@ -810,6 +813,15 @@
                 </div>
                 <!-- Collapsed: stacked vertically -->
                 <div class="sidebar-org-collapsed flex flex-col items-center gap-2" x-show="sidebarCollapsed" x-cloak style="display:none">
+                    {% if brand.source_url %}
+                    <a href="{{ brand.source_url }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="px-1.5 py-0.5 rounded text-[10px] font-semibold text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 transition-colors"
+                       title="{{ brand.name }} · {{ brand.license_name }} · Source">
+                        Src
+                    </a>
+                    {% endif %}
                     <button @click="sidebarCollapsed = false"
                             class="w-7 h-7 flex items-center justify-center rounded-md text-stone-400 hover:text-stone-600 hover:bg-stone-100 transition-colors cursor-pointer"
                             title="Expand sidebar">
@@ -894,15 +906,14 @@
                     {% endif %}
                     <span class="text-sm font-semibold text-stone-800 truncate max-w-[160px]">{{ current_ws.name }}</span>
                     {% else %}
-                    <div class="w-7 h-7 rounded-md flex items-center justify-center text-white text-[11px] font-bold" style="background: var(--primary);">P</div>
-                    <span class="text-sm font-semibold text-stone-800">Brightbean</span>
+                    {% include "partials/_brand_logo.html" with size="sm" show_wordmark=True %}
                     {% endif %}
                     {% endwith %}
                 </div>
                 <div class="w-9"></div>
             </div>
             <!-- Main content -->
-            <main class="lg:border lg:border-stone-200 lg:m-2.5 bg-white lg:rounded-xl flex-1 p-3 sm:p-4 lg:p-6 overflow-y-auto flex flex-col">
+            <main class="lg:border lg:border-stone-200/90 lg:m-2.5 bg-white lg:rounded-2xl shadow-xs flex-1 p-3 sm:p-4 lg:p-6 overflow-y-auto flex flex-col">
                 {% block page_header %}{% endblock %}
                 {% if messages %}
                 <div class="mb-4 space-y-2">
@@ -916,6 +927,9 @@
                 <div class="flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden">
                 {% block content %}{% endblock %}
                 </div>
+                <div class="lg:hidden pt-3">
+                    {% include "partials/_agpl_footer.html" %}
+                </div>
             </main>
         </div>
     </div>
@@ -924,8 +938,9 @@
     {% include "onboarding/partials/_checklist.html" %}
 
     {% else %}
-    <main class="auth-bg min-h-screen flex items-center justify-center py-12 px-4" style="font-family: var(--font-body);">
+    <main class="auth-bg min-h-screen flex flex-col items-center justify-center py-12 px-4" style="font-family: var(--font-body);">
         {% block auth_content %}{% endblock %}
+        {% include "partials/_agpl_footer.html" %}
     </main>
     {% endif %}
 
@@ -1001,7 +1016,7 @@
                 data = JSON.parse(canvas.dataset.series || '[]');
                 labels = JSON.parse(canvas.dataset.labels || '[]');
             } catch (e) { return; }
-            var color = '#F97316';
+            var color = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#4F46E5';
             if (window._bbHeroChart) { window._bbHeroChart.destroy(); }
             var ctx = canvas.getContext('2d');
             var gradient = ctx.createLinearGradient(0, 0, 0, 260);
@@ -1040,8 +1055,8 @@
                         tooltip: { mode: 'index', intersect: false },
                     },
                     scales: {
-                        x: { grid: { display: false }, ticks: { maxTicksLimit: 6, color: '#78716C' } },
-                        y: { beginAtZero: true, grid: { color: '#F5F5F4' }, ticks: { color: '#78716C' } },
+                        x: { grid: { display: false }, ticks: { maxTicksLimit: 6, color: '#64748B' } },
+                        y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { color: '#64748B' } },
                     },
                 },
             });

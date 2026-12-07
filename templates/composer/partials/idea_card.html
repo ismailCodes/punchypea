@@ -20,7 +20,10 @@
         +{{ idea.media_count|add:"-1" }}
     </div>
     {% endif %}
-    <h4 class="text-sm font-semibold text-stone-800 mb-1">{{ idea.title }}</h4>
+    <div class="flex items-start gap-2 mb-1">
+        <h4 class="flex-1 text-sm font-semibold text-stone-800">{{ idea.title }}</h4>
+        {% if idea.description %}<a href="{% url 'composer:idea_page' workspace_id=idea.workspace_id idea_id=idea.id %}" @click.stop class="shrink-0 text-[11px] font-medium text-stone-400 hover:text-indigo-600 transition-colors" title="Read the full plan">Open</a>{% endif %}
+    </div>
     {% if idea.description %}
     <p class="text-xs text-stone-500 line-clamp-2">{{ idea.description|truncatechars:120 }}</p>
     {% endif %}

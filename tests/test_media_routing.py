@@ -37,7 +37,6 @@ from django.conf import settings
 from django.test import Client, override_settings
 from django.urls import Resolver404, clear_url_caches, resolve
 from django.utils import timezone
-from django.views.static import serve
 
 import config.urls
 from apps.accounts.models import User
@@ -116,7 +115,7 @@ def test_helper_builds_one_prefixed_route():
             patterns = media_urlpatterns()
 
         assert len(patterns) == len(PUBLIC_MEDIA_PREFIXES)
-        assert {p.callback for p in patterns} == {serve}
+        assert {p.callback for p in patterns} == {config.urls.serve_ranged}
         assert {p.default_args["document_root"] for p in patterns} == {media_root}
 
 
@@ -171,7 +170,7 @@ def test_public_prefixes_are_routed_with_debug_off(path):
 
     match = resolve(path)
 
-    assert match.func is serve
+    assert match.func is config.urls.serve_ranged
     assert match.kwargs["path"] == path.removeprefix("/media/")
 
 
@@ -276,3 +275,39 @@ def test_tos_redirect_still_applies_off_the_media_prefix():
     # The dashboard forwards to the user's workspace, so assert on where it
     # does *not* send them rather than on a bare 200.
     assert client.get("/").get("Location", "") != "/accounts/accept-terms/"
+
+
+def test_media_range_requests_and_csp():
+    """Byte ranges return 206 Partial Content and media carries script-src 'none'."""
+    with tempfile.TemporaryDirectory() as media_root:
+        probe = Path(media_root) / "media_library" / "2026" / "09" / "video.mp4"
+        probe.parent.mkdir(parents=True)
+        probe.write_bytes(b"0123456789ABCDEF")
+
+        with urlconf_built_with(SERVE_MEDIA=True, MEDIA_URL="/media/", MEDIA_ROOT=media_root):
+            client = Client()
+
+            full = client.get("/media/media_library/2026/09/video.mp4")
+            assert full.status_code == 200
+            assert full["Accept-Ranges"] == "bytes"
+            assert full["Content-Security-Policy"] == "script-src 'none'"
+
+            part = client.get("/media/media_library/2026/09/video.mp4", HTTP_RANGE="bytes=2-5")
+            assert part.status_code == 206
+            assert part["Content-Range"] == "bytes 2-5/16"
+            assert part["Content-Length"] == "4"
+            assert b"".join(part.streaming_content) == b"2345"
+
+            suffix = client.get("/media/media_library/2026/09/video.mp4", HTTP_RANGE="bytes=-4")
+            assert suffix.status_code == 206
+            assert suffix["Content-Range"] == "bytes 12-15/16"
+            assert b"".join(suffix.streaming_content) == b"CDEF"
+
+            open_ended = client.get("/media/media_library/2026/09/video.mp4", HTTP_RANGE="bytes=10-")
+            assert open_ended.status_code == 206
+            assert open_ended["Content-Range"] == "bytes 10-15/16"
+            assert b"".join(open_ended.streaming_content) == b"ABCDEF"
+
+            oob = client.get("/media/media_library/2026/09/video.mp4", HTTP_RANGE="bytes=99-100")
+            assert oob.status_code == 416
+            assert oob["Content-Range"] == "bytes */16"

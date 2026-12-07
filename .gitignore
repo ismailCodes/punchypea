@@ -136,7 +136,11 @@ celerybeat.pid
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
+compose.local.yml
+*.local.yml
 .venv
 env/
 venv/

@@ -321,7 +321,17 @@ class YouTubeProvider(SocialProvider):
 
         privacy_status = content.extra.get("privacy_status", "public")
         made_for_kids = content.extra.get("self_declared_made_for_kids", False)
-        category_id = content.extra.get("category_id", "22")  # 22 = People & Blogs
+        default_category = os.environ.get("YOUTUBE_DEFAULT_CATEGORY_ID", "22")
+        try:
+            from django.conf import settings as django_settings
+
+            if django_settings.configured:
+                default_category = str(
+                    getattr(django_settings, "YOUTUBE_DEFAULT_CATEGORY_ID", default_category) or "22"
+                )
+        except ImportError:
+            pass
+        category_id = content.extra.get("category_id", default_category)  # 22 = People & Blogs
         tags = content.extra.get("tags", [])
 
         metadata = {
@@ -394,6 +404,7 @@ class YouTubeProvider(SocialProvider):
                         data=thumb_data,
                         timeout=60.0,
                     )
+                    logger.info("Custom thumbnail set for video %s (%d bytes)", video_id, len(thumb_data))
                 except Exception:
                     logger.exception("Custom thumbnail upload failed for video %s", video_id)
 

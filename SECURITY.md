@@ -8,11 +8,11 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in Brightbean, please report it responsibly.
+If you discover a security vulnerability in this project, please report it responsibly.
 
 **Do not open a public GitHub issue for security vulnerabilities.**
 
-Instead, please email **security@brightbean.xyz** with:
+Instead, please use GitHub's private Security Advisories feature on this repository or contact the deployment maintainer via your instance's security contact (`APP_SECURITY_EMAIL`) with:
 
 - A description of the vulnerability
 - Steps to reproduce

@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from apps.accounts.models import OAuthConnection
 from apps.accounts.signup_links import custom_signup_url, mark_invite_lapsed, signup_allowed
 from apps.common.mail import transactional
+from config.brand import get_brand_dict
 
 
 def _signup_refused_response(request):
@@ -102,6 +103,7 @@ class AccountAdapter(DefaultAccountAdapter):
         )
 
     def render_mail(self, template_prefix, email, context, headers=None):
+        context = {**context, "brand": get_brand_dict()}
         if "signup_url" in context:
             request = context.get("request")
             custom = custom_signup_url(request)

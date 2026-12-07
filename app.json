@@ -1,7 +1,7 @@
 {
-  "name": "Brightbean",
-  "description": "Open-source social media management platform",
-  "repository": "https://github.com/brightbeanxyz/brightbean-studio",
+  "name": "PunchyPea",
+  "description": "PunchyPea — open-source self-hostable social media studio (community fork of BrightBean Studio, AGPL-3.0)",
+  "repository": "https://github.com/ismailCodes/punchypea",
   "keywords": ["django", "social-media", "management"],
   "formation": {
     "web": {

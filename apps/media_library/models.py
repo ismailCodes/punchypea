@@ -192,6 +192,19 @@ class MediaAsset(models.Model):
         return self.media_type == self.MediaType.VIDEO
 
     @property
+    def preview_name(self):
+        """Storage name of the low-bitrate review copy (``manage.py make_previews``)."""
+        return f"media_library/previews/{self.id}.mp4"
+
+    @property
+    def preview_url(self):
+        """Return the review copy URL when it exists, otherwise the original upload URL."""
+        storage = self.file.storage
+        if storage.exists(self.preview_name):
+            return storage.url(self.preview_name)
+        return self.file.url
+
+    @property
     def is_shared(self):
         return self.workspace_id is None
 

@@ -552,15 +552,19 @@ def _send_invite_email(invitation) -> bool:
     app_url = getattr(settings, "APP_URL", "http://localhost:8000").rstrip("/")
     accept_url = f"{app_url}/members/invite/{invitation.token}/accept/"
 
+    from config.brand import get_brand_dict
+
+    brand = get_brand_dict()
     context = {
         "invitation": invitation,
         "accept_url": accept_url,
         "org_name": invitation.organization.name,
         "invited_by": invitation.invited_by,
         "app_url": app_url,
+        "brand": brand,
     }
 
-    subject = f"You've been invited to join {invitation.organization.name} on Brightbean"
+    subject = f"You've been invited to join {invitation.organization.name} on {brand['name']}"
     text_content = render_to_string("members/email/invite.txt", context)
     html_content = render_to_string("members/email/invite.html", context)
 

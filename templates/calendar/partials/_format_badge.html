@@ -1,0 +1,8 @@
+{# Format badge: L = long video, S = Short (vertical or square, at most 3 min), P = post (no video). #}
+{% with va=pp.post.media_attachments.all.0.media_asset %}
+{% if va and va.is_video %}
+{% if va.width and va.height %}
+{% if va.height >= va.width and va.duration <= 180 %}<span class="fmt-badge fmt-S" title="Short">S</span>{% else %}<span class="fmt-badge fmt-L" title="Long video">L</span>{% endif %}
+{% endif %}
+{% else %}<span class="fmt-badge fmt-P" title="Post">P</span>{% endif %}
+{% endwith %}

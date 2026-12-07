@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse
@@ -179,9 +180,10 @@ def analytics_account(request: HttpRequest, workspace_id, account_id) -> HttpRes
         "range_choices": RANGE_CHOICES,
         "primary_color": primary_color,
         "platform_color": PLATFORM_COLOR.get(account.platform, "var(--primary)"),
-        # Copy for the "calculated by BrightBean" labels on derived metrics.
+        # Copy for the derived metric attribution labels.
         "platform_name": services.platform_name(account),
         "content_noun": services.content_noun(account),
+        "brand_name": settings.BRAND_NAME,
         "is_fresh": is_fresh,
         "reporting_period": youtube_bundle["reporting_period"] if youtube_bundle is not None else None,
         # An unavailable platform gets its own reconnect instructions inside

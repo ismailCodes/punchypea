@@ -28,8 +28,10 @@ from datetime import timedelta
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-DEFAULT_CAPTION = "BrightBean App Review test post — please ignore."
-DEFAULT_COMMENT = "BrightBean App Review test comment."
+from config.brand import BRAND_NAME
+
+DEFAULT_CAPTION = f"{BRAND_NAME} App Review test post — please ignore."
+DEFAULT_COMMENT = f"{BRAND_NAME} App Review test comment."
 
 
 class Command(BaseCommand):

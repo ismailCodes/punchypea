@@ -1,6 +1,2 @@
-# BrightBean Studio code owners.
-# Every pull request automatically requests a review from the listed owners.
+# Code owners configuration (optional — add GitHub handles for automatic PR review requests).
 # Syntax reference: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
-
-# Default owner for everything in the repo.
-*                                   @JanSchm

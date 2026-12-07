@@ -98,6 +98,7 @@
     <!-- Main content -->
     <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6">
         {% block content %}{% endblock %}
+        {% include "partials/_agpl_footer.html" %}
     </main>
 
     {# Toast host — outside the htmx-refreshed list so an action's refresh keeps the toast #}

@@ -1,10 +1,13 @@
 import logging
+import posixpath
 import re
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib import admin
+from django.http import FileResponse, HttpResponse, StreamingHttpResponse
 from django.urls import include, path, re_path
+from django.utils._os import safe_join
 from django.views.static import serve
 
 from apps.accounts.views import health_check
@@ -141,6 +144,61 @@ PUBLIC_MEDIA_PREFIXES = (
 )
 
 
+RANGE_CHUNK = 16 * 1024 * 1024
+
+
+def serve_ranged(request, path, document_root=None):
+    """Serve static media with single HTTP byte ranges (206) for video seeking.
+
+    Open-ended ranges (``bytes=N-``) are capped at ``RANGE_CHUNK`` bytes per
+    response so browsers fetch subsequent chunks cleanly without holding a worker
+    thread for an entire upload. Media responses also forbid inline script
+    execution (``Content-Security-Policy: script-src 'none'``).
+    """
+    response = serve(request, path, document_root=document_root)
+    response.headers.setdefault("Content-Security-Policy", "script-src 'none'")
+    if response.status_code != 200 or not isinstance(response, FileResponse):
+        return response
+    response["Accept-Ranges"] = "bytes"
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", request.headers.get("Range", "").strip())
+    if not match or not any(match.groups()):
+        return response
+    size = int(response["Content-Length"])
+    first, last = match.groups()
+    if first:
+        start = int(first)
+        end = min(int(last), size - 1) if last else min(start + RANGE_CHUNK, size) - 1
+    else:
+        start, end = max(size - int(last), 0), size - 1
+    if start >= size or start > end:
+        if getattr(response, "file_to_stream", None) is not None:
+            response.file_to_stream.close()
+        refused = HttpResponse(status=416)
+        refused["Content-Range"] = f"bytes */{size}"
+        return refused
+    content_type = response["Content-Type"]
+    if getattr(response, "file_to_stream", None) is not None:
+        response.file_to_stream.close()
+    fullpath = safe_join(document_root, posixpath.normpath(path).lstrip("/"))
+
+    def chunks(length=end - start + 1):
+        with open(fullpath, "rb") as fp:
+            fp.seek(start)
+            while length > 0:
+                data = fp.read(min(1024 * 1024, length))
+                if not data:
+                    break
+                length -= len(data)
+                yield data
+
+    partial = StreamingHttpResponse(chunks(), status=206, content_type=content_type)
+    partial["Content-Length"] = str(end - start + 1)
+    partial["Content-Range"] = f"bytes {start}-{end}/{size}"
+    partial["Accept-Ranges"] = "bytes"
+    partial["Content-Security-Policy"] = "script-src 'none'"
+    return partial
+
+
 def media_urlpatterns():
     """Route the public subtrees of ``MEDIA_ROOT`` when this process serves media itself."""
     media_url = settings.MEDIA_URL
@@ -178,7 +236,7 @@ def media_urlpatterns():
     return [
         re_path(
             rf"^{re.escape(prefix)}(?P<path>{re.escape(subtree)}.*)$",
-            serve,
+            serve_ranged,
             {"document_root": document_root},
         )
         for subtree in PUBLIC_MEDIA_PREFIXES

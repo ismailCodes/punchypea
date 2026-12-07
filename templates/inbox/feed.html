@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load humanize %}
 
-{% block title %}Inbox - {{ workspace.name }} - Brightbean{% endblock %}
+{% block title %}Inbox - {{ workspace.name }} - {{ brand.name }}{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -177,8 +177,18 @@
             <!-- Filters -->
             {% include "inbox/partials/_filter_bar.html" %}
 
+            <!-- Select all loaded rows -->
+            <label class="flex items-center gap-2 px-4 py-1.5 border-b border-stone-100 text-[12px] font-medium text-stone-500 cursor-pointer select-none flex-shrink-0">
+                <input type="checkbox"
+                       :checked="allSelected" x-effect="$el.indeterminate = selectedCount > 0 && !allSelected"
+                       @change="toggleSelectAll()"
+                       class="w-3.5 h-3.5 rounded border-stone-300 text-indigo-600 accent-indigo-600 focus:ring-indigo-200 cursor-pointer">
+                <span x-text="allSelected ? 'Deselect all' : 'Select all (' + rowIds().length + ')'">Select all</span>
+            </label>
+
             <!-- Message list (HTMX target) -->
-            <div class="flex-1 overflow-y-auto" id="inbox-message-list">
+            <div class="flex-1 overflow-y-auto" id="inbox-message-list"
+                 @htmx:after-swap="rowsVersion++">
                 {% include "inbox/partials/_message_list.html" %}
             </div>
 
@@ -236,6 +246,20 @@ function inboxController() {
 
         isSelected(id) {
             return this.selected.has(id);
+        },
+
+        /* Select all: every row currently loaded in the list */
+        rowsVersion: 0,
+        rowIds() {
+            this.rowsVersion;
+            return Array.from(document.querySelectorAll('#inbox-message-list .inbox-row[id^="msg-"]')).map(el => el.id.slice(4));
+        },
+        get allSelected() {
+            const ids = this.rowIds();
+            return ids.length > 0 && ids.every(id => this.selected.has(id));
+        },
+        toggleSelectAll() {
+            this.selected = this.allSelected ? new Set() : new Set(this.rowIds());
         },
 
         closeBulk() {

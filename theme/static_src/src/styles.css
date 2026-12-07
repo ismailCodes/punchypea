@@ -4,37 +4,56 @@
 @source "../../../templates/**/*.html";
 @source "../../../apps/**/templates/**/*.html";
 
+/* Harmonize neutral stone utilities with crisp architectural Slate tones */
+@theme {
+  --color-stone-50: #F8FAFC;
+  --color-stone-100: #F1F5F9;
+  --color-stone-200: #E2E8F0;
+  --color-stone-300: #CBD5E1;
+  --color-stone-400: #94A3B8;
+  --color-stone-500: #64748B;
+  --color-stone-600: #475569;
+  --color-stone-700: #334155;
+  --color-stone-800: #1E293B;
+  --color-stone-900: #0F172A;
+  --color-stone-950: #090D16;
+}
+
 /* ═══════════════════════════════════════════════════════════════
-   WHITE-LABEL TOKEN ARCHITECTURE
-   Layer 1 → Brand Tokens   (swap these to white-label)
-   Layer 2 → Semantic Tokens (reference brand tokens)
-   Layer 3 → Component Tokens (reference semantic tokens)
-   To rebrand: change ONLY the brand token values below.
+   CENTRALIZED DESIGN & BRAND TOKEN ARCHITECTURE
+   Layer 1 -> Brand Tokens   (swap these to white-label)
+   Layer 2 -> Semantic Tokens (reference brand tokens)
+   Layer 3 -> Component Tokens (reference semantic tokens)
+   Palette: Deep Electric Indigo + Crisp Emerald + Cool Slate
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
-  /* Brand Tokens - BrightBean Orange */
-  --brand-50:  #FFF7ED;
-  --brand-100: #FFEDD5;
-  --brand-200: #FED7AA;
-  --brand-300: #FDBA74;
-  --brand-400: #FB923C;
-  --brand-500: #F97316;
-  --brand-600: #EA580C;
-  --brand-700: #C2410C;
-  --brand-800: #9A3412;
-  --brand-900: #7C2D12;
+  /* Brand Tokens - Deep Electric Indigo */
+  --brand-50:  #EEF2FF;
+  --brand-100: #E0E7FF;
+  --brand-200: #C7D2FE;
+  --brand-300: #A5B4FC;
+  --brand-400: #818CF8;
+  --brand-500: #4F46E5;
+  --brand-600: #4338CA;
+  --brand-700: #3730A3;
+  --brand-800: #312E81;
+  --brand-900: #1E1B4B;
+  --primary-rgb: 79, 70, 229;
 
-  /* Brand Tokens - BrightBean Green (the bean in the logo) — used for
-     selection controls (checkboxes, toggle switches) */
-  --brand-green-100: #EFF2DC;
-  --brand-green-200: #DDE4B9;
-  --brand-green-500: #94A43F;
-  --brand-green-600: #7B8A33;
+  /* Brand Secondary Accent - Crisp Emerald (selection controls, live states) */
+  --brand-accent-100: #D1FAE5;
+  --brand-accent-200: #A7F3D0;
+  --brand-accent-500: #10B981;
+  --brand-accent-600: #059669;
+  --brand-green-100: var(--brand-accent-100);
+  --brand-green-200: var(--brand-accent-200);
+  --brand-green-500: var(--brand-accent-500);
+  --brand-green-600: var(--brand-accent-600);
 
-  --brand-font-display: Georgia, 'Times New Roman', serif;
-  --brand-font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --brand-font-mono: ui-monospace, SFMono-Regular, 'Cascadia Code', 'Consolas', monospace;
+  --brand-font-display: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --brand-font-body: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --brand-font-mono: ui-monospace, SFMono-Regular, 'JetBrains Mono', 'Cascadia Code', monospace;
 
   /* Semantic Tokens */
   --primary:       var(--brand-500);
@@ -43,22 +62,22 @@
   --primary-muted: var(--brand-100);
   --primary-ring:  var(--brand-200);
 
-  /* Neutrals - warm stone */
-  --neutral-950: #171412;
-  --neutral-900: #1C1917;
-  --neutral-800: #292524;
-  --neutral-700: #44403C;
-  --neutral-600: #57534E;
-  --neutral-500: #78716C;
-  --neutral-400: #A8A29E;
-  --neutral-300: #D6D3D1;
-  --neutral-200: #E7E5E4;
-  --neutral-100: #F5F5F4;
-  --neutral-50:  #FAFAF9;
+  /* Neutrals - Cool Architectural Slate */
+  --neutral-950: #090D16;
+  --neutral-900: #0F172A;
+  --neutral-800: #1E293B;
+  --neutral-700: #334155;
+  --neutral-600: #475569;
+  --neutral-500: #64748B;
+  --neutral-400: #94A3B8;
+  --neutral-300: #CBD5E1;
+  --neutral-200: #E2E8F0;
+  --neutral-100: #F1F5F9;
+  --neutral-50:  #F8FAFC;
 
   /* Surfaces */
   --surface-0: #FFFFFF;
-  --surface-page: rgb(247, 246, 242);
+  --surface-page: #F1F5F9;
   --surface-1: var(--neutral-50);
   --surface-2: var(--neutral-100);
   --surface-3: var(--neutral-200);
@@ -80,8 +99,8 @@
   --color-illustration-accent: var(--brand-500);
 
   /* Status */
-  --success-500: #22C55E; --success-50: #F0FDF4; --success-700: #15803D;
-  --warning-500: #EAB308; --warning-50: #FEFCE8; --warning-700: #A16207;
+  --success-500: #10B981; --success-50: #ECFDF5; --success-700: #047857;
+  --warning-500: #F59E0B; --warning-50: #FFFBEB; --warning-700: #B45309;
   --error-500:   #EF4444; --error-50:   #FEF2F2; --error-700:   #B91C1C;
   --info-500:    #3B82F6; --info-50:    #EFF6FF; --info-700:    #1D4ED8;
 
@@ -90,16 +109,16 @@
   --accent-sky:     #0EA5E9; --accent-sky-soft:     #F0F9FF;
   --accent-rose:    #F43F5E; --accent-rose-soft:    #FFF1F2;
   --accent-amber:   #F59E0B; --accent-amber-soft:   #FFFBEB;
-  --accent-indigo:  #6366F1; --accent-indigo-soft:  #EEF2FF;
+  --accent-indigo:  #4F46E5; --accent-indigo-soft:  #EEF2FF;
   --accent-emerald: #10B981; --accent-emerald-soft: #ECFDF5;
 
   /* Shadows */
-  --shadow-xs:  0 1px 2px rgba(23,20,18,0.05);
-  --shadow-sm:  0 1px 3px rgba(23,20,18,0.08), 0 1px 2px rgba(23,20,18,0.04);
-  --shadow-md:  0 4px 6px rgba(23,20,18,0.06), 0 2px 4px rgba(23,20,18,0.04);
-  --shadow-lg:  0 10px 15px rgba(23,20,18,0.08), 0 4px 6px rgba(23,20,18,0.04);
-  --shadow-xl:  0 20px 25px rgba(23,20,18,0.08), 0 8px 10px rgba(23,20,18,0.04);
-  --shadow-primary: 0 4px 14px rgba(249,115,22,0.28);
+  --shadow-xs:  0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm:  0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md:  0 4px 8px -1px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+  --shadow-lg:  0 10px 20px -3px rgba(15, 23, 42, 0.08), 0 4px 6px -4px rgba(15, 23, 42, 0.04);
+  --shadow-xl:  0 20px 30px -6px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+  --shadow-primary: 0 4px 14px rgba(79, 70, 229, 0.25);
 
   /* Radii */
   --radius-sm:   0.25rem;
@@ -125,15 +144,17 @@
 /* Base */
 body {
   font-family: var(--font-body);
+  color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Auth page background pattern */
 .auth-bg {
-  background-color: var(--surface-1);
+  background-color: var(--surface-page);
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(249,115,22,0.08), transparent),
-    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(20,184,166,0.04), transparent);
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(79, 70, 229, 0.11), transparent),
+    radial-gradient(ellipse 55% 45% at 100% 100%, rgba(16, 185, 129, 0.07), transparent);
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -144,7 +165,7 @@ body {
   align-items: center;
   gap: 9px;
   padding: 7px 10px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-secondary);
@@ -153,13 +174,14 @@ body {
   text-decoration: none;
 }
 .sidebar-nav-item:hover {
-  background: rgba(0, 0, 0, 0.04);
+  background: rgba(15, 23, 42, 0.045);
   color: var(--text-primary);
 }
 .sidebar-nav-item.active {
   background: var(--primary-soft);
   color: var(--brand-700);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 .sidebar-section-label {
   font-size: 10px;
@@ -181,8 +203,8 @@ body {
 .sidebar-logo-mark {
   width: 30px;
   height: 30px;
-  border-radius: var(--radius-md);
-  background: var(--primary);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--brand-400), var(--brand-600));
   color: white;
   font-size: 13px;
   font-weight: 700;
@@ -190,9 +212,11 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.2);
 }
 img.sidebar-logo-mark {
   background: transparent;
+  box-shadow: none;
 }
 
 /* Sidebar collapsed state - desktop only */
@@ -201,6 +225,9 @@ img.sidebar-logo-mark {
     justify-content: center;
     padding: 8px;
     gap: 0;
+  }
+  .sidebar-collapsed .sidebar-nav-item.active {
+    box-shadow: none;
   }
   .sidebar-collapsed .sidebar-nav-label,
   .sidebar-collapsed .sidebar-section-label,
@@ -272,7 +299,7 @@ img.sidebar-logo-mark {
 .btn-primary-lift:hover {
   background: var(--primary-hover) !important;
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(249,115,22,0.35);
+  box-shadow: 0 6px 20px rgba(79, 70, 229, 0.34);
 }
 
 .card-hover-lift {
@@ -288,14 +315,14 @@ img.sidebar-logo-mark {
   background: var(--surface-1) !important;
 }
 .btn-surface-2:hover {
-  background: var(--surface-2, #F5F5F4) !important;
+  background: var(--surface-2, #F1F5F9) !important;
 }
 
 .btn-error-darker {
   transition: background var(--dur-fast) ease;
 }
 .btn-error-darker:hover {
-  background: var(--error-600, #DC2626) !important;
+  background: #DC2626 !important;
 }
 
 .btn-opacity:hover {
@@ -335,14 +362,14 @@ img.sidebar-logo-mark {
   transition: background var(--dur-fast) ease;
 }
 .btn-danger-tint:hover {
-  background: rgba(239,68,68,0.08) !important;
+  background: rgba(239, 68, 68, 0.08) !important;
 }
 
 .btn-primary-tint {
   transition: background var(--dur-fast) ease;
 }
 .btn-primary-tint:hover {
-  background: rgba(var(--primary-rgb, 249, 115, 22), 0.2) !important;
+  background: rgba(var(--primary-rgb, 79, 70, 229), 0.18) !important;
 }
 
 .input-focus {
@@ -398,7 +425,7 @@ img.sidebar-logo-mark {
   border-color: var(--error-500);
 }
 .form-input-styled.is-error:focus {
-  box-shadow: 0 0 0 3px rgba(239,68,68,0.15);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
 }
 
 /* Primary button */
@@ -424,7 +451,7 @@ img.sidebar-logo-mark {
 .btn-brand:hover {
   background: var(--primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(249,115,22,0.35);
+  box-shadow: 0 6px 20px rgba(79, 70, 229, 0.34);
 }
 .btn-brand:active {
   transform: translateY(0);
@@ -545,7 +572,7 @@ img.sidebar-logo-mark {
 /* Alert boxes */
 .alert-error {
   background: var(--error-50);
-  border: 1px solid rgba(239,68,68,0.2);
+  border: 1px solid rgba(239, 68, 68, 0.2);
   border-radius: var(--radius-lg);
   padding: 0.75rem 1rem;
   color: var(--error-700);
@@ -555,7 +582,7 @@ img.sidebar-logo-mark {
 
 .alert-success {
   background: var(--success-50);
-  border: 1px solid rgba(34,197,94,0.2);
+  border: 1px solid rgba(16, 185, 129, 0.22);
   border-radius: var(--radius-lg);
   padding: 0.75rem 1rem;
   color: var(--success-700);
@@ -565,7 +592,7 @@ img.sidebar-logo-mark {
 
 .alert-info {
   background: var(--info-50);
-  border: 1px solid rgba(59,130,246,0.2);
+  border: 1px solid rgba(59, 130, 246, 0.2);
   border-radius: var(--radius-lg);
   padding: 0.75rem 1rem;
   color: var(--info-700);
@@ -600,7 +627,6 @@ img.sidebar-logo-mark {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-ring);
 }
-/* Flatpickr alt-input inherits .form-datetime styling */
 .form-datetime.flatpickr-input + .form-datetime {
   cursor: pointer;
 }
@@ -724,33 +750,26 @@ span.flatpickr-weekday {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   FORM SELECTION CONTROLS — bean-green accents
-   Native checkboxes pick up the brand green via accent-color (the
-   Tailwind forms plugin isn't installed, so text-* utilities don't
-   restyle them and browsers fall back to their default blue).
+   FORM SELECTION CONTROLS — crisp indigo/emerald accents
    ═══════════════════════════════════════════════════════════════ */
 .bb-checkbox {
-  accent-color: var(--brand-green-500);
+  accent-color: var(--primary);
 }
 .bb-checkbox:focus-visible {
-  outline: 2px solid var(--brand-green-200);
+  outline: 2px solid var(--primary-ring);
   outline-offset: 1px;
 }
 
-/* Select with a custom chevron inset from the edge (the native arrow hugs
-   the right border). Pair with the usual border/padding utility classes. */
 .bb-select {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2378716C' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748B' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 1rem 1rem;
   padding-right: 2.5rem;
 }
 
-/* Toggle switch:
-   <label class="bb-toggle"><input type="checkbox" …><span class="bb-toggle-track"></span></label> */
 .bb-toggle {
   position: relative;
   display: inline-flex;
@@ -785,13 +804,13 @@ span.flatpickr-weekday {
   transition: transform 0.15s ease;
 }
 .bb-toggle input:checked + .bb-toggle-track {
-  background: var(--brand-green-500);
+  background: var(--brand-accent-500);
 }
 .bb-toggle input:checked + .bb-toggle-track::after {
   transform: translateX(16px);
 }
 .bb-toggle input:focus-visible + .bb-toggle-track {
-  outline: 2px solid var(--brand-green-200);
+  outline: 2px solid var(--brand-accent-200);
   outline-offset: 1px;
 }
 .bb-toggle input:disabled + .bb-toggle-track {
