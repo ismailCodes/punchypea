@@ -77,6 +77,7 @@ LOCAL_APPS = [
     "apps.social_accounts",
     "apps.media_library",
     "apps.composer",
+    "apps.boards",
     "apps.calendar",
     "apps.publisher",
     "apps.youtube_sync",

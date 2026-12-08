@@ -1,0 +1,306 @@
+/* PunchyPea Visual Canvas & Shot Inspiration Studio */
+
+.pp-canvas-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 580px;
+  background: var(--surface-page, #f1f5f9);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 14px;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+}
+
+.pp-canvas-topbar {
+  min-height: 54px;
+  background: var(--surface-0, #ffffff);
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  gap: 10px;
+  flex-wrap: wrap;
+  z-index: 30;
+  flex-shrink: 0;
+}
+
+.pp-canvas-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Left Vertical Tool Rail (Milanote-style) */
+.pp-tool-rail {
+  width: 74px;
+  background: var(--surface-0, #ffffff);
+  border-right: 1px solid var(--border, #e2e8f0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 6px;
+  gap: 4px;
+  z-index: 25;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.pp-tool-btn {
+  width: 60px;
+  padding: 7px 4px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.pp-tool-btn:hover {
+  background: var(--surface-1, #f8fafc);
+  color: var(--text-primary, #0f172a);
+  border-color: var(--border, #e2e8f0);
+}
+
+.pp-tool-btn.active {
+  background: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
+  border-color: var(--primary-ring, #c7d2fe);
+}
+
+/* Dot-grid Infinite Canvas Viewport */
+.pp-canvas-viewport {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background-color: #f8fafc;
+  background-image: radial-gradient(circle, #cbd5e1 1.15px, transparent 1.15px);
+  background-size: 24px 24px;
+  cursor: default;
+}
+
+.pp-canvas-viewport.panning,
+.pp-canvas-viewport.pan-mode {
+  cursor: grab;
+}
+
+.pp-canvas-viewport.panning:active {
+  cursor: grabbing;
+}
+
+.pp-canvas-viewport.connect-mode {
+  cursor: crosshair;
+}
+
+.pp-canvas-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4800px;
+  height: 3600px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.pp-edges-svg {
+  position: absolute;
+  inset: 0;
+  width: 4800px;
+  height: 3600px;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 4;
+}
+
+.pp-edge-hit {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+/* Canvas Cards */
+.pp-card {
+  position: absolute;
+  background: #ffffff;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.07));
+  transition: box-shadow 150ms ease, border-color 150ms ease;
+  user-select: text;
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-card:hover {
+  box-shadow: var(--shadow-md, 0 4px 10px rgba(15, 23, 42, 0.09));
+  border-color: var(--border-hover, #cbd5e1);
+}
+
+.pp-card.is-selected {
+  border-color: var(--primary, #4f46e5);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16), var(--shadow-md);
+}
+
+.pp-card.is-connect-source {
+  border-color: var(--accent-emerald, #10b981);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+.pp-card.is-column {
+  background: rgba(241, 245, 249, 0.92);
+  border: 1px solid #dbe4f0;
+  border-radius: 14px;
+  min-height: 220px;
+}
+
+.pp-card.is-column.drag-target {
+  border-color: var(--primary, #4f46e5);
+  background: rgba(238, 242, 255, 0.72);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+}
+
+.pp-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 11px 7px;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+  cursor: grab;
+  user-select: none;
+}
+
+.pp-card-header:active {
+  cursor: grabbing;
+}
+
+.pp-column-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  min-height: 110px;
+}
+
+.pp-card-in-column {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  width: 100% !important;
+}
+
+.pp-note-callout {
+  border-left: 3px solid var(--primary, #4f46e5);
+  padding-left: 10px;
+  font-style: italic;
+  color: var(--text-secondary, #475569);
+}
+
+.pp-note-heading {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.pp-note-heading .pp-card-header {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+
+.pp-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pp-swatch-chip {
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.pp-swatch-chip:hover {
+  transform: scale(1.06);
+}
+
+.pp-resize-handle {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 14px;
+  height: 14px;
+  cursor: ew-resize;
+  opacity: 0.45;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.pp-card:hover .pp-resize-handle {
+  opacity: 0.9;
+}
+
+/* Zoom controls pill */
+.pp-zoom-pill {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 9999px;
+  padding: 3px 6px;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Unsorted floating tray */
+.pp-unsorted-drawer {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  width: 280px;
+  max-height: calc(100% - 24px);
+  background: #ffffff;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Slide-over Shot Inspiration Drawer */
+.pp-shot-drawer {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(460px, calc(100vw - 24px));
+  background: #ffffff;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 14px;
+  box-shadow: var(--shadow-xl);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}

@@ -1,0 +1,732 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ board.title }} - Visual Canvas - {{ workspace.name }} - {{ brand.name }}{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'boards/canvas.css' %}">
+{% endblock %}
+
+{% block content %}
+{{ initial_state|json_script:"pp-board-initial-state" }}
+{{ api_endpoints|json_script:"pp-board-endpoints" }}
+{{ providers|json_script:"pp-board-providers" }}
+{{ media_assets|json_script:"pp-board-media-assets" }}
+{{ saved_shots|json_script:"pp-board-saved-shots" }}
+{{ can_edit|json_script:"pp-board-can-edit" }}
+
+<div x-data="ppBoardCanvas()"
+     x-effect="syncEdgesSvg()"
+     @keydown.window="handleKeydown($event)"
+     class="pp-canvas-shell flex-1 min-h-0">
+
+    <!-- Top Bar -->
+    <header class="pp-canvas-topbar">
+        <div class="flex items-center gap-2 min-w-0">
+            <a href="{% url 'boards:board_list' workspace_id=workspace.id %}"
+               class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100 transition-colors shrink-0">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                Boards
+            </a>
+            <template x-for="(crumb, idx) in breadcrumbs" :key="crumb.id">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-stone-300 text-xs">/</span>
+                    <template x-if="idx < breadcrumbs.length - 1">
+                        <a :href="crumb.url" class="text-xs font-medium text-stone-500 hover:text-indigo-600 truncate max-w-[140px]" x-text="crumb.title"></a>
+                    </template>
+                    <template x-if="idx === breadcrumbs.length - 1">
+                        <input x-show="canEdit"
+                               type="text"
+                               x-model="board.title"
+                               @change="saveBoardTitle()"
+                               aria-label="Board title"
+                               class="text-sm font-semibold text-stone-900 bg-transparent border border-transparent hover:border-stone-200 focus:border-indigo-500 focus:bg-white rounded-md px-2 py-0.5 outline-none truncate max-w-[260px]">
+                    </template>
+                </div>
+            </template>
+            <span x-show="!canEdit" x-text="board.title" class="text-sm font-semibold text-stone-900 truncate max-w-[240px]"></span>
+            <span x-show="!canEdit" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Read only</span>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+            <template x-if="canEdit && undoStack.length > 0">
+                <button type="button" @click="undoLast()"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-stone-600 border border-stone-200 hover:bg-stone-50 cursor-pointer"
+                        title="Undo (Ctrl/Cmd + Z)">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14L4 9l5-5"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg>
+                    Undo
+                </button>
+            </template>
+
+            <button type="button" @click="unsortedOpen = !unsortedOpen"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
+                    :class="unsortedOpen ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'">
+                <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-stone-100 text-stone-700" x-text="unsortedItems.length"></span>
+                Unsorted
+            </button>
+
+            <button type="button" @click="shotDrawerOpen = !shotDrawerOpen"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
+                    :class="shotDrawerOpen ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M2 15h20M7 4v16M17 4v16"/></svg>
+                Shot Inspiration
+            </button>
+
+            <a :href="endpoints.snapshot + '?download=1'"
+               class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-stone-600 border border-stone-200 hover:bg-stone-50">
+                Snapshot
+            </a>
+
+            <template x-if="canEdit">
+                <button type="button" @click="promoteToPost()" :disabled="promoting"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer transition-opacity"
+                        :class="promoting && 'opacity-60 cursor-wait'"
+                        style="background: var(--primary);">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg>
+                    <span x-text="promoting ? 'Creating Draft...' : 'Promote to Post'"></span>
+                </button>
+            </template>
+        </div>
+    </header>
+
+    <!-- Main Canvas Body -->
+    <div class="pp-canvas-workspace">
+        <!-- Left Vertical Tool Rail -->
+        <aside x-show="canEdit" class="pp-tool-rail" aria-label="Canvas Tools">
+            <button type="button" class="pp-tool-btn" draggable="true"
+                    @dragstart="startToolDrag($event, 'note')" @click="addToolItem('note')" title="Add Note card">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path d="M4 5a2 2 0 012-2h9l5 5v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></svg>
+                Note
+            </button>
+            <button type="button" class="pp-tool-btn" draggable="true"
+                    @dragstart="startToolDrag($event, 'column')" @click="addToolItem('column')" title="Add Column container">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16"/></svg>
+                Column
+            </button>
+            <button type="button" class="pp-tool-btn" draggable="true"
+                    @dragstart="startToolDrag($event, 'checklist')" @click="addToolItem('checklist')" title="Add Checklist / Gear / Shot List">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>
+                Checklist
+            </button>
+            <button type="button" class="pp-tool-btn"
+                    @click="shotDrawerOpen = true" title="Clip Shot Reference & Extract Palette">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 16l-5-5-6 6-3-3-5 5"/></svg>
+                Shot Ref
+            </button>
+            <button type="button" class="pp-tool-btn"
+                    @click="mediaPickerOpen = true" title="Add Image from Media Library">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                Image
+            </button>
+            <button type="button" class="pp-tool-btn" draggable="true"
+                    @dragstart="startToolDrag($event, 'link')" @click="addToolItem('link')" title="Add Web Link">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+                Link
+            </button>
+            <button type="button" class="pp-tool-btn" draggable="true"
+                    @dragstart="startToolDrag($event, 'swatch')" @click="addToolItem('swatch')" title="Add Color Palette Swatch">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg>
+                Swatch
+            </button>
+            <button type="button" class="pp-tool-btn"
+                    :class="connectMode && 'active'"
+                    @click="toggleConnectMode()" title="Draw Connector Arrow between two cards">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path d="M5 19L19 5M11 5h8v8"/></svg>
+                Arrow
+            </button>
+            <button type="button" class="pp-tool-btn" draggable="true"
+                    @dragstart="startToolDrag($event, 'subboard')" @click="addToolItem('subboard')" title="Create nested Sub-Board">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="8" width="5" height="8" rx="1"/><rect x="13" y="8" width="5" height="5" rx="1"/></svg>
+                Board
+            </button>
+        </aside>
+
+        <!-- Interactive 2D Dot-Grid Viewport -->
+        <div x-ref="viewport"
+             class="pp-canvas-viewport"
+             :class="{ 'pan-mode': panMode || spaceHeld, 'panning': isPanning, 'connect-mode': connectMode }"
+             :style="viewportGridStyle()"
+             @mousedown="onViewportMouseDown($event)"
+             @wheel.prevent="onViewportWheel($event)"
+             @dragover.prevent
+             @drop.prevent="onViewportDrop($event)">
+
+            <!-- Connect Mode Hint -->
+            <div x-show="connectMode" x-cloak
+                 class="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold shadow-md flex items-center gap-2">
+                <span x-text="connectSourceId ? 'Now click target card to connect' : 'Click source card to start arrow'"></span>
+                <button type="button" @click="cancelConnectMode()" class="underline cursor-pointer">Cancel</button>
+            </div>
+
+            <!-- Transformed Stage -->
+            <div class="pp-canvas-stage" :style="stageTransformStyle()">
+                <!-- SVG Connector Arrows (rendered via createElementNS to avoid HTML5 SVG <template> quirks) -->
+                <svg class="pp-edges-svg" viewBox="0 0 4800 3600">
+                    <defs>
+                        <marker id="pp-arrow-head" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+                            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4F46E5"></path>
+                        </marker>
+                    </defs>
+                    <g x-ref="edgesLayer"></g>
+                </svg>
+
+                <!-- Freeform Canvas Columns & Standalone Cards -->
+                <template x-for="item in rootCanvasItems" :key="item.id">
+                    <div class="pp-card"
+                         :class="{
+                            'is-column': item.kind === 'column',
+                            'drag-target': dragOverColumnId === item.id,
+                            'is-selected': selectedId === item.id,
+                            'is-connect-source': connectSourceId === item.id,
+                            'pp-note-heading': item.kind === 'note' && item.payload && item.payload.variant === 'heading'
+                         }"
+                         :style="cardStyle(item)"
+                         :data-item-id="item.id"
+                         @mousedown.stop="onCardMouseDown($event, item)"
+                         @click.stop="onCardClick(item)"
+                         @dragover.prevent="item.kind === 'column' && (dragOverColumnId = item.id)"
+                         @dragleave="item.kind === 'column' && dragOverColumnId === item.id && (dragOverColumnId = null)"
+                         @drop.stop.prevent="item.kind === 'column' && onColumnDrop($event, item)">
+
+                        <!-- Card Header -->
+                        <div class="pp-card-header" @mousedown="startCardDrag($event, item)">
+                            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                                <template x-if="item.kind === 'column'">
+                                    <span class="text-xs font-bold uppercase tracking-wide text-stone-700 truncate" x-text="item.title || 'Column'"></span>
+                                </template>
+                                <template x-if="item.kind !== 'column'">
+                                    <span class="text-xs font-semibold truncate"
+                                          :class="(item.kind === 'note' && item.payload && item.payload.variant === 'heading') ? 'text-white' : 'text-stone-800'"
+                                          x-text="item.title || itemKindLabel(item.kind)"></span>
+                                </template>
+                                <template x-if="item.kind === 'column'">
+                                    <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-white text-stone-500 border border-stone-200"
+                                          x-text="columnChildren(item.id).length"></span>
+                                </template>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0" @mousedown.stop>
+                                <template x-if="canEdit">
+                                    <button type="button" @click.stop="openItemEditor(item)" class="p-1 rounded hover:bg-black/5 text-stone-400 hover:text-stone-700 cursor-pointer" title="Edit">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                                    </button>
+                                </template>
+                                <template x-if="canEdit && item.kind !== 'column'">
+                                    <button type="button" @click.stop="moveToUnsorted(item)" class="p-1 rounded hover:bg-black/5 text-stone-400 hover:text-indigo-600 cursor-pointer" title="Move to Unsorted tray">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
+                                    </button>
+                                </template>
+                                <template x-if="canEdit">
+                                    <button type="button" @click.stop="deleteItem(item)" class="p-1 rounded hover:bg-red-50 text-stone-400 hover:text-red-600 cursor-pointer" title="Delete">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Column Children Stack -->
+                        <template x-if="item.kind === 'column'">
+                            <div class="pp-column-stack">
+                                <template x-for="child in columnChildren(item.id)" :key="child.id">
+                                    <div class="pp-card pp-card-in-column"
+                                         :class="{ 'is-selected': selectedId === child.id, 'is-connect-source': connectSourceId === child.id }"
+                                         @click.stop="onCardClick(child)">
+                                        <div class="pp-card-header"
+                                             :draggable="canEdit"
+                                             @dragstart="startExistingItemDrag($event, child)">
+                                            <span class="text-xs font-semibold text-stone-800 truncate flex-1" x-text="child.title || itemKindLabel(child.kind)"></span>
+                                            <div class="flex items-center gap-0.5 shrink-0" @mousedown.stop>
+                                                <template x-if="canEdit">
+                                                    <button type="button" @click.stop="detachFromColumn(child)" class="p-1 rounded hover:bg-stone-100 text-stone-400 hover:text-stone-700 cursor-pointer" title="Pop out onto free canvas">
+                                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                                                    </button>
+                                                </template>
+                                                <template x-if="canEdit">
+                                                    <button type="button" @click.stop="openItemEditor(child)" class="p-1 rounded hover:bg-stone-100 text-stone-400 hover:text-stone-700 cursor-pointer" title="Edit">
+                                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                                                    </button>
+                                                </template>
+                                                <template x-if="canEdit">
+                                                    <button type="button" @click.stop="deleteItem(child)" class="p-1 rounded hover:bg-red-50 text-stone-400 hover:text-red-600 cursor-pointer" title="Delete">
+                                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                                    </button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <div class="p-2.5 text-xs space-y-2">
+                                            <template x-if="child.kind === 'note'">
+                                                <p class="whitespace-pre-line leading-relaxed"
+                                                   :class="(child.payload && child.payload.variant === 'callout') ? 'pp-note-callout' : 'text-stone-600'"
+                                                   x-text="(child.payload && child.payload.body) || 'Double-click or edit to add notes...'"></p>
+                                            </template>
+                                            <template x-if="child.kind === 'checklist'">
+                                                <div class="space-y-1.5">
+                                                    <template x-for="cl in (child.payload && child.payload.items) || []" :key="cl.id">
+                                                        <label class="flex items-start gap-2 cursor-pointer">
+                                                            <input type="checkbox" class="bb-checkbox mt-0.5" :checked="cl.done" :disabled="!canEdit" @change="toggleChecklistItem(child, cl.id)">
+                                                            <span :class="cl.done ? 'line-through text-stone-400' : 'text-stone-700'" x-text="cl.text"></span>
+                                                        </label>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                            <template x-if="child.kind === 'subboard' && child.target_board">
+                                                <a :href="child.target_board.url"
+                                                   class="flex items-center justify-between p-2 rounded-lg bg-stone-50 border border-stone-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition-colors">
+                                                    <div class="flex items-center gap-2 min-w-0">
+                                                        <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="8" width="5" height="8" rx="1"/><rect x="13" y="8" width="5" height="5" rx="1"/></svg>
+                                                        </span>
+                                                        <div class="min-w-0">
+                                                            <div class="font-semibold text-stone-900 truncate" x-text="child.target_board.title"></div>
+                                                            <div class="text-[10px] text-stone-400" x-text="child.target_board.item_count + ' cards'"></div>
+                                                        </div>
+                                                    </div>
+                                                    <span class="text-[11px] font-semibold text-indigo-600">Open &rarr;</span>
+                                                </a>
+                                            </template>
+                                            <template x-if="child.kind === 'swatch'">
+                                                <div class="space-y-1.5">
+                                                    <div class="pp-swatch-grid">
+                                                        <template x-for="sw in (child.payload && child.payload.colors) || []" :key="sw.hex">
+                                                            <button type="button" class="pp-swatch-chip" :style="'background:' + sw.hex" :title="sw.name + ' (' + sw.hex + ')'" @click.stop="copyHex(sw.hex)"></button>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <template x-if="child.kind === 'image' || child.kind === 'shot_ref'">
+                                                <div class="space-y-2">
+                                                    <template x-if="(child.payload && child.payload.image_url) || child.media_url">
+                                                        <img :src="(child.payload && child.payload.image_url) || child.media_url" alt="" class="w-full h-32 object-cover rounded-lg bg-stone-900">
+                                                    </template>
+                                                    <template x-if="child.payload && child.payload.palette_named && child.payload.palette_named.length">
+                                                        <div class="pp-swatch-grid">
+                                                            <template x-for="sw in child.payload.palette_named" :key="sw.hex">
+                                                                <button type="button" class="pp-swatch-chip" :style="'background:' + sw.hex" :title="sw.name + ' (' + sw.hex + ')'" @click.stop="copyHex(sw.hex)"></button>
+                                                            </template>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                            <template x-if="child.kind === 'link'">
+                                                <a :href="(child.payload && child.payload.url) || '#'" target="_blank" rel="noopener noreferrer"
+                                                   class="block text-indigo-600 hover:underline truncate" x-text="(child.payload && child.payload.url) || 'Add URL'"></a>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+                                <div x-show="columnChildren(item.id).length === 0"
+                                     class="border border-dashed border-stone-300 rounded-lg p-4 text-center text-[11px] text-stone-400">
+                                    Drop cards here
+                                </div>
+                                <template x-if="canEdit">
+                                    <button type="button" @click.stop="addToolItem('note', item.id)"
+                                            class="w-full py-1.5 rounded-lg text-[11px] font-semibold text-stone-500 hover:text-indigo-600 hover:bg-white border border-transparent hover:border-stone-200 transition-colors cursor-pointer">
+                                        + Add Card
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+
+                        <!-- Standalone Freeform Card Body -->
+                        <template x-if="item.kind !== 'column'">
+                            <div class="p-3 text-xs space-y-2 flex-1">
+                                <template x-if="item.kind === 'note'">
+                                    <p class="whitespace-pre-line leading-relaxed"
+                                       :class="{
+                                         'pp-note-callout': item.payload && item.payload.variant === 'callout',
+                                         'text-stone-300': item.payload && item.payload.variant === 'heading',
+                                         'text-stone-600': !item.payload || (item.payload.variant !== 'callout' && item.payload.variant !== 'heading')
+                                       }"
+                                       x-text="(item.payload && item.payload.body) || 'Edit to add notes...'"></p>
+                                </template>
+
+                                <template x-if="item.kind === 'checklist'">
+                                    <div class="space-y-1.5">
+                                        <template x-for="cl in (item.payload && item.payload.items) || []" :key="cl.id">
+                                            <label class="flex items-start gap-2 cursor-pointer">
+                                                <input type="checkbox" class="bb-checkbox mt-0.5" :checked="cl.done" :disabled="!canEdit" @change="toggleChecklistItem(item, cl.id)">
+                                                <span :class="cl.done ? 'line-through text-stone-400' : 'text-stone-700'" x-text="cl.text"></span>
+                                            </label>
+                                        </template>
+                                        <template x-if="canEdit">
+                                            <form @submit.prevent="addChecklistRow(item, $event)" class="flex gap-1 pt-1">
+                                                <input type="text" name="text" placeholder="Add step..." class="flex-1 text-[11px] px-2 py-1 rounded border border-stone-200 outline-none focus:border-indigo-500">
+                                                <button type="submit" class="px-2 py-1 text-[11px] font-semibold bg-stone-100 hover:bg-stone-200 rounded cursor-pointer">+</button>
+                                            </form>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <template x-if="item.kind === 'swatch'">
+                                    <div class="space-y-2">
+                                        <div class="grid grid-cols-2 gap-1.5">
+                                            <template x-for="sw in (item.payload && item.payload.colors) || []" :key="sw.hex">
+                                                <button type="button" @click.stop="copyHex(sw.hex)"
+                                                        class="text-left rounded-lg overflow-hidden border border-stone-200 hover:border-indigo-400 cursor-pointer">
+                                                    <div class="h-9" :style="'background:' + sw.hex"></div>
+                                                    <div class="px-2 py-1 bg-white">
+                                                        <div class="text-[10px] font-semibold text-stone-800 truncate" x-text="sw.name"></div>
+                                                        <div class="text-[10px] font-mono text-stone-400" x-text="sw.hex"></div>
+                                                    </div>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <template x-if="item.kind === 'image'">
+                                    <div class="space-y-2">
+                                        <template x-if="(item.payload && item.payload.image_url) || item.media_url">
+                                            <img :src="(item.payload && item.payload.image_url) || item.media_url" alt="" class="w-full h-40 object-cover rounded-lg bg-stone-900">
+                                        </template>
+                                        <p x-show="item.payload && item.payload.caption" class="text-stone-600" x-text="item.payload.caption"></p>
+                                        <template x-if="canEdit && item.media_asset_id">
+                                            <button type="button" @click.stop="extractPalette(item, true)"
+                                                    class="w-full py-1.5 rounded-lg text-[11px] font-semibold bg-stone-100 hover:bg-indigo-50 hover:text-indigo-700 text-stone-700 cursor-pointer transition-colors">
+                                                Extract 5-Color Palette
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <template x-if="item.kind === 'shot_ref'">
+                                    <div class="space-y-2">
+                                        <template x-if="(item.payload && item.payload.image_url) || item.media_url">
+                                            <img :src="(item.payload && item.payload.image_url) || item.media_url" alt="" class="w-full h-36 object-cover rounded-lg bg-stone-900">
+                                        </template>
+                                        <template x-if="item.payload && item.payload.palette_named && item.payload.palette_named.length">
+                                            <div class="pp-swatch-grid">
+                                                <template x-for="sw in item.payload.palette_named" :key="sw.hex">
+                                                    <button type="button" class="pp-swatch-chip" :style="'background:' + sw.hex" :title="sw.name + ' (' + sw.hex + ')'" @click.stop="copyHex(sw.hex)"></button>
+                                                </template>
+                                            </div>
+                                        </template>
+                                        <div class="flex flex-wrap gap-1" x-show="item.payload && item.payload.meta">
+                                            <span x-show="item.payload && item.payload.meta && item.payload.meta.framing" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold" x-text="(item.payload && item.payload.meta && item.payload.meta.framing) || ''"></span>
+                                            <span x-show="item.payload && item.payload.meta && item.payload.meta.lighting" class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-semibold" x-text="(item.payload && item.payload.meta && item.payload.meta.lighting) || ''"></span>
+                                            <span x-show="item.payload && item.payload.meta && item.payload.meta.lens" class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 text-[10px] font-semibold" x-text="(item.payload && item.payload.meta && item.payload.meta.lens) || ''"></span>
+                                        </div>
+                                        <p x-show="item.payload && item.payload.meta && item.payload.meta.notes" class="text-[11px] text-stone-600 leading-snug" x-text="(item.payload && item.payload.meta && item.payload.meta.notes) || ''"></p>
+                                        <div class="flex items-center justify-between pt-1 border-t border-stone-100 text-[10px]">
+                                            <span class="uppercase font-semibold text-stone-400" x-text="(item.payload && item.payload.provider) || 'shot'"></span>
+                                            <div class="flex items-center gap-2">
+                                                <template x-if="canEdit && item.media_asset_id">
+                                                    <button type="button" @click.stop="extractPalette(item, true)" class="font-semibold text-indigo-600 hover:underline cursor-pointer">+ Swatch</button>
+                                                </template>
+                                                <template x-if="item.payload && item.payload.source_url">
+                                                    <a :href="item.payload.source_url" target="_blank" rel="noopener noreferrer" class="font-semibold text-stone-500 hover:text-indigo-600">Source &nearr;</a>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <template x-if="item.kind === 'link'">
+                                    <div class="space-y-1.5">
+                                        <a :href="(item.payload && item.payload.url) || '#'" target="_blank" rel="noopener noreferrer"
+                                           class="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline break-all"
+                                           x-text="(item.payload && item.payload.url) || 'https://...'"></a>
+                                        <p x-show="item.payload && item.payload.description" class="text-stone-500" x-text="item.payload.description"></p>
+                                    </div>
+                                </template>
+
+                                <template x-if="item.kind === 'subboard' && item.target_board">
+                                    <a :href="item.target_board.url"
+                                       class="flex items-center justify-between p-2 rounded-lg bg-stone-50 border border-stone-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition-colors">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="8" width="5" height="8" rx="1"/><rect x="13" y="8" width="5" height="5" rx="1"/></svg>
+                                            </span>
+                                            <div class="min-w-0">
+                                                <div class="font-semibold text-stone-900 truncate" x-text="item.target_board.title"></div>
+                                                <div class="text-[10px] text-stone-400" x-text="item.target_board.item_count + ' cards'"></div>
+                                            </div>
+                                        </div>
+                                        <span class="text-[11px] font-semibold text-indigo-600">Open &rarr;</span>
+                                    </a>
+                                </template>
+                            </div>
+                        </template>
+
+                        <!-- Width Resize Handle -->
+                        <template x-if="canEdit">
+                            <div class="pp-resize-handle" @mousedown.stop="startCardResize($event, item)" title="Resize card width">
+                                <svg width="10" height="10" viewBox="0 0 10 10" class="text-stone-400"><path d="M9 1L1 9M9 5L5 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Zoom & Pan Controls Pill -->
+            <div class="pp-zoom-pill">
+                <button type="button" @click="panMode = !panMode"
+                        class="px-2 py-1 rounded-full text-xs font-semibold cursor-pointer"
+                        :class="panMode ? 'bg-indigo-600 text-white' : 'text-stone-600 hover:bg-stone-100'"
+                        title="Toggle Hand Pan (or hold Space)">Pan</button>
+                <button type="button" @click="zoomBy(-0.15)" class="w-7 h-7 rounded-full text-xs font-bold text-stone-600 hover:bg-stone-100 cursor-pointer">-</button>
+                <button type="button" @click="resetView()" class="px-2 py-1 rounded-full text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer" x-text="Math.round((viewport.zoom || 1) * 100) + '%'"></button>
+                <button type="button" @click="zoomBy(0.15)" class="w-7 h-7 rounded-full text-xs font-bold text-stone-600 hover:bg-stone-100 cursor-pointer">+</button>
+            </div>
+
+            <!-- Unsorted Tray -->
+            <div x-show="unsortedOpen" x-cloak class="pp-unsorted-drawer">
+                <div class="px-3.5 py-2.5 border-b border-stone-200 flex items-center justify-between bg-stone-50">
+                    <span class="text-xs font-semibold text-stone-800">Unsorted Tray (<span x-text="unsortedItems.length"></span>)</span>
+                    <button type="button" @click="unsortedOpen = false" class="text-stone-400 hover:text-stone-700 cursor-pointer">&times;</button>
+                </div>
+                <div class="p-3 overflow-y-auto space-y-2 flex-1">
+                    <template x-for="u in unsortedItems" :key="u.id">
+                        <div class="p-2.5 rounded-xl border border-stone-200 bg-white space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-stone-800 truncate" x-text="u.title || itemKindLabel(u.kind)"></span>
+                                <template x-if="canEdit">
+                                    <button type="button" @click="restoreFromUnsorted(u)" class="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer">Place</button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                    <p x-show="unsortedItems.length === 0" class="text-xs text-stone-400 text-center py-6">
+                        No unsorted scraps. Park cards here anytime without deleting them.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Slide-over Shot Inspiration & 1-Click Shot Clipper Drawer -->
+            <aside x-show="shotDrawerOpen" x-cloak class="pp-shot-drawer">
+                <div class="px-4 py-3 border-b border-stone-200 flex items-center justify-between bg-stone-50 shrink-0">
+                    <div>
+                        <h3 class="text-sm font-semibold text-stone-900">Shot Inspiration &amp; Clipper</h3>
+                        <p class="text-[11px] text-stone-500">Search film stills or clip a frame with automatic 5-color grading palette extraction.</p>
+                    </div>
+                    <button type="button" @click="shotDrawerOpen = false" class="w-7 h-7 rounded-lg hover:bg-stone-200 text-stone-500 cursor-pointer">&times;</button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 space-y-5">
+                    <!-- 1-Click Shot Clipper -->
+                    <template x-if="canEdit">
+                        <div class="p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">1-Click Shot Clipper</span>
+                                <div class="flex items-center gap-1 text-[11px]">
+                                    <button type="button" @click="clipMode = 'url'" class="px-2 py-0.5 rounded font-semibold cursor-pointer" :class="clipMode === 'url' ? 'bg-indigo-600 text-white' : 'text-stone-600 hover:bg-white'">URL</button>
+                                    <button type="button" @click="clipMode = 'file'" class="px-2 py-0.5 rounded font-semibold cursor-pointer" :class="clipMode === 'file' ? 'bg-indigo-600 text-white' : 'text-stone-600 hover:bg-white'">Drop Frame</button>
+                                </div>
+                            </div>
+
+                            <input type="text" x-model="clipForm.title" placeholder="Shot title or scene description..."
+                                   class="w-full text-xs px-2.5 py-2 rounded-lg border border-stone-200 bg-white outline-none focus:border-indigo-500">
+
+                            <div x-show="clipMode === 'url'">
+                                <input type="url" x-model="clipForm.sourceUrl" placeholder="Paste FilmGrab, Unsplash, or direct image URL..."
+                                       class="w-full text-xs px-2.5 py-2 rounded-lg border border-stone-200 bg-white outline-none focus:border-indigo-500">
+                            </div>
+
+                            <div x-show="clipMode === 'file'">
+                                <input type="file" x-ref="clipFileInput" accept="image/*" @change="clipFile = $event.target.files[0]"
+                                       class="w-full text-xs text-stone-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white cursor-pointer">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" x-model="clipForm.framing" placeholder="Framing (e.g. Close-Up)" class="text-xs px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white outline-none focus:border-indigo-500">
+                                <input type="text" x-model="clipForm.lighting" placeholder="Lighting (e.g. Low-Key)" class="text-xs px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white outline-none focus:border-indigo-500">
+                                <input type="text" x-model="clipForm.lens" placeholder="Lens (e.g. 35mm f/1.8)" class="text-xs px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white outline-none focus:border-indigo-500">
+                                <input type="text" x-model="clipForm.filmSource" placeholder="Film / DP Reference" class="text-xs px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white outline-none focus:border-indigo-500">
+                            </div>
+                            <textarea x-model="clipForm.notes" rows="2" placeholder="Notes to replicate on set..." class="w-full text-xs px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white outline-none focus:border-indigo-500"></textarea>
+
+                            <div x-show="clipError" class="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg p-2 space-y-1">
+                                <p x-text="clipError"></p>
+                                <button x-show="clipBlockedRemote" type="button" @click="submitShotClip(true)" class="font-semibold underline cursor-pointer">
+                                    Save Link + Notes Without Remote Image Fetch
+                                </button>
+                            </div>
+
+                            <button type="button" @click="submitShotClip(false)" :disabled="clipping"
+                                    class="w-full py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                                    style="background: var(--primary);"
+                                    x-text="clipping ? 'Extracting Palette & Clipping...' : 'Clip to Board & Extract 5-Color Palette'"></button>
+                        </div>
+                    </template>
+
+                    <!-- Provider Search -->
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap gap-1.5">
+                            <template x-for="prov in providers" :key="prov.slug">
+                                <button type="button" @click="selectProvider(prov.slug)"
+                                        class="px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition-colors"
+                                        :class="activeProvider === prov.slug ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'">
+                                    <span x-text="prov.name"></span>
+                                </button>
+                            </template>
+                        </div>
+
+                        <form @submit.prevent="runShotSearch()" class="flex gap-2">
+                            <input type="text" x-model="shotQuery" placeholder="Search film, lighting, angle (e.g. neon, desk, blade)..."
+                                   class="flex-1 text-xs px-3 py-2 rounded-lg border border-stone-200 outline-none focus:border-indigo-500">
+                            <button type="submit" :disabled="searchingShots"
+                                    class="px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                                    style="background: var(--primary);"
+                                    x-text="searchingShots ? '...' : 'Search'"></button>
+                        </form>
+
+                        <div x-show="shotNotice" class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800 space-y-1.5">
+                            <p x-text="shotNotice"></p>
+                            <template x-if="shotExternalUrl">
+                                <a :href="shotExternalUrl" target="_blank" rel="noopener noreferrer"
+                                   class="inline-flex items-center gap-1 font-semibold text-indigo-700 hover:underline">
+                                    Open in <span x-text="activeProvider === 'shotdeck' ? 'ShotDeck' : activeProvider"></span> &nearr;
+                                </a>
+                            </template>
+                        </div>
+                        <div x-show="shotError" class="p-2.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700" x-text="shotError"></div>
+
+                        <div class="grid grid-cols-1 gap-3">
+                            <template x-for="res in shotResults" :key="res.id">
+                                <div class="border border-stone-200 rounded-xl overflow-hidden bg-white shadow-xs">
+                                    <template x-if="res.thumb_url || res.image_url">
+                                        <img :src="res.thumb_url || res.image_url" :alt="res.title" class="w-full h-36 object-cover bg-stone-900">
+                                    </template>
+                                    <div class="p-3 space-y-2">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <h4 class="text-xs font-semibold text-stone-900 truncate" x-text="res.title"></h4>
+                                                <p class="text-[11px] text-stone-500 truncate" x-text="[res.film_source, res.director_dp, res.year].filter(Boolean).join(' · ')"></p>
+                                            </div>
+                                            <template x-if="canEdit && (res.image_url || res.thumb_url)">
+                                                <button type="button" @click="pinSearchResult(res)"
+                                                        class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer">
+                                                    + Pin to Canvas
+                                                </button>
+                                            </template>
+                                            <template x-if="res.source_url && !(res.image_url || res.thumb_url)">
+                                                <a :href="res.source_url" target="_blank" rel="noopener noreferrer"
+                                                   class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-stone-900 text-white">
+                                                    Open &nearr;
+                                                </a>
+                                            </template>
+                                        </div>
+                                        <div x-show="res.palette && res.palette.length" class="pp-swatch-grid">
+                                            <template x-for="hx in res.palette" :key="hx">
+                                                <div class="h-3 rounded" :style="'background:' + hx" :title="hx"></div>
+                                            </template>
+                                        </div>
+                                        <p x-show="res.notes" class="text-[11px] text-stone-500 leading-snug" x-text="res.notes"></p>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Media Library Picker Modal -->
+            <div x-show="mediaPickerOpen" x-cloak class="fixed inset-0 z-[210] flex items-center justify-center">
+                <div class="fixed inset-0 bg-black/30" @click="mediaPickerOpen = false"></div>
+                <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl mx-4 p-5 max-h-[80vh] flex flex-col">
+                    <div class="flex items-center justify-between pb-3 border-b border-stone-200">
+                        <h3 class="text-sm font-semibold text-stone-900">Pick Image from Workspace Media Library</h3>
+                        <button type="button" @click="mediaPickerOpen = false" class="text-stone-400 hover:text-stone-700 cursor-pointer">&times;</button>
+                    </div>
+                    <div class="py-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <template x-for="asset in mediaAssets" :key="asset.id">
+                            <button type="button" @click="addMediaAssetCard(asset)"
+                                    class="text-left border border-stone-200 rounded-xl overflow-hidden hover:border-indigo-400 cursor-pointer group">
+                                <img :src="asset.url" :alt="asset.title" class="w-full h-28 object-cover bg-stone-100">
+                                <div class="p-2 text-[11px] font-medium text-stone-700 truncate group-hover:text-indigo-700" x-text="asset.title"></div>
+                            </button>
+                        </template>
+                        <p x-show="mediaAssets.length === 0" class="col-span-full text-xs text-stone-400 text-center py-8">
+                            No images in this workspace's Media Library yet. Upload or clip one via the Shot Inspiration drawer.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Item Editor Modal -->
+            <template x-if="editingItem">
+                <div class="fixed inset-0 z-[210] flex items-center justify-center">
+                    <div class="fixed inset-0 bg-black/30" @click="editingItem = null"></div>
+                    <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-lg mx-4 p-5 space-y-4">
+                        <div class="flex items-center justify-between border-b border-stone-200 pb-3">
+                            <h3 class="text-sm font-semibold text-stone-900">Edit <span x-text="itemKindLabel(editingItem.kind)"></span></h3>
+                            <button type="button" @click="editingItem = null" class="text-stone-400 hover:text-stone-700 cursor-pointer">&times;</button>
+                        </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-stone-600 mb-1">Title</label>
+                            <input type="text" x-model="editForm.title" class="w-full text-sm px-3 py-2 rounded-lg border border-stone-200 outline-none focus:border-indigo-500">
+                        </div>
+
+                        <template x-if="editingItem.kind === 'note'">
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-stone-600 mb-1">Style</label>
+                                    <select x-model="editForm.variant" class="w-full text-sm px-3 py-2 rounded-lg border border-stone-200 bg-white outline-none focus:border-indigo-500">
+                                        <option value="card">Note Card</option>
+                                        <option value="callout">Callout Quote</option>
+                                        <option value="script">Script / Beat Sheet</option>
+                                        <option value="heading">Dark Section Heading</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-stone-600 mb-1">Body</label>
+                                    <textarea x-model="editForm.body" rows="5" class="w-full text-sm px-3 py-2 rounded-lg border border-stone-200 outline-none focus:border-indigo-500"></textarea>
+                                </div>
+                            </div>
+                        </template>
+
+                        <template x-if="editingItem.kind === 'link'">
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-stone-600 mb-1">URL</label>
+                                    <input type="url" x-model="editForm.url" class="w-full text-sm px-3 py-2 rounded-lg border border-stone-200 outline-none focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-stone-600 mb-1">Notes</label>
+                                    <textarea x-model="editForm.description" rows="3" class="w-full text-sm px-3 py-2 rounded-lg border border-stone-200 outline-none focus:border-indigo-500"></textarea>
+                                </div>
+                            </div>
+                        </template>
+
+                        <template x-if="editingItem.kind === 'shot_ref'">
+                            <div class="space-y-2">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="text" x-model="editForm.meta.film_source" placeholder="Film / Source" class="text-xs px-2.5 py-2 rounded-lg border border-stone-200">
+                                    <input type="text" x-model="editForm.meta.director_dp" placeholder="Director / DP" class="text-xs px-2.5 py-2 rounded-lg border border-stone-200">
+                                    <input type="text" x-model="editForm.meta.framing" placeholder="Framing" class="text-xs px-2.5 py-2 rounded-lg border border-stone-200">
+                                    <input type="text" x-model="editForm.meta.lighting" placeholder="Lighting" class="text-xs px-2.5 py-2 rounded-lg border border-stone-200">
+                                    <input type="text" x-model="editForm.meta.lens" placeholder="Focal Length / Lens" class="text-xs px-2.5 py-2 rounded-lg border border-stone-200">
+                                    <input type="text" x-model="editForm.meta.camera_motion" placeholder="Camera Motion" class="text-xs px-2.5 py-2 rounded-lg border border-stone-200">
+                                </div>
+                                <textarea x-model="editForm.meta.notes" rows="3" placeholder="Notes to replicate..." class="w-full text-xs px-2.5 py-2 rounded-lg border border-stone-200"></textarea>
+                            </div>
+                        </template>
+
+                        <template x-if="editingItem.kind === 'swatch'">
+                            <div>
+                                <label class="block text-xs font-semibold text-stone-600 mb-1">Hex Colors (comma-separated, up to 5)</label>
+                                <input type="text" x-model="editForm.swatchHexCsv" placeholder="#0F172A, #4F46E5, #F59E0B"
+                                       class="w-full text-sm font-mono px-3 py-2 rounded-lg border border-stone-200 outline-none focus:border-indigo-500">
+                            </div>
+                        </template>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t border-stone-100">
+                        <button type="button" @click="editingItem = null" class="px-4 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-100 rounded-lg cursor-pointer">Cancel</button>
+                        <button type="button" @click="saveItemEditor()" class="px-4 py-2 text-xs font-semibold text-white rounded-lg cursor-pointer" style="background: var(--primary);">Save Changes</button>
+                    </div>
+                </div>
+            </div>
+            </template>
+
+            <!-- Toast -->
+            <div x-show="toastMessage" x-cloak x-transition.opacity
+                 class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[220] px-4 py-2 rounded-full bg-stone-900 text-white text-xs font-semibold shadow-lg"
+                 x-text="toastMessage"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'boards/canvas.js' %}"></script>
+{% endblock %}
