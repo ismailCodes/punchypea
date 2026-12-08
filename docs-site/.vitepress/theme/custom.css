@@ -1,0 +1,322 @@
+/* Self-hosted General Sans typography matching PunchyPea Studio */
+@font-face {
+  font-family: 'General Sans';
+  src: url('/fonts/GeneralSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'General Sans';
+  src: url('/fonts/GeneralSans-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'General Sans';
+  src: url('/fonts/GeneralSans-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'General Sans';
+  src: url('/fonts/GeneralSans-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ============================================================================
+   PunchyPea Editorial Palette
+   Core tokens: #1f1f1f (charcoal ink), #f6f7ed (warm alabaster),
+                #f4f4f4 (neutral surface), #ffffff (pure canvas)
+   Botanical green accent: #166534 / #2f9e44
+   ============================================================================ */
+
+:root {
+  --vp-font-family-base: 'General Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --vp-font-family-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
+
+  /* Surfaces */
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #f6f7ed;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #f4f4f4;
+
+  /* Text */
+  --vp-c-text-1: #1f1f1f;
+  --vp-c-text-2: #52524e;
+  --vp-c-text-3: #70706b;
+
+  /* Borders & Hairlines */
+  --vp-c-border: #e6e6e3;
+  --vp-c-divider: #ecece8;
+  --vp-c-gutter: #ecece8;
+
+  /* Brand Accent — Botanical Pea Green (Zero VitePress Purple) */
+  --vp-c-brand-1: #166534;
+  --vp-c-brand-2: #2f9e44;
+  --vp-c-brand-3: #15803d;
+  --vp-c-brand-soft: rgba(47, 158, 68, 0.11);
+
+  /* Buttons — Charcoal Primary + Warm Alabaster Alt */
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-bg: #1f1f1f;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-hover-bg: #166534;
+  --vp-button-brand-active-border: transparent;
+  --vp-button-brand-active-text: #ffffff;
+  --vp-button-brand-active-bg: #14532d;
+
+  --vp-button-alt-border: #d8d8d4;
+  --vp-button-alt-text: #1f1f1f;
+  --vp-button-alt-bg: #f6f7ed;
+  --vp-button-alt-hover-border: #b8b8b2;
+  --vp-button-alt-hover-text: #1f1f1f;
+  --vp-button-alt-hover-bg: #eceee0;
+
+  /* Home Hero Typography */
+  --vp-home-hero-name-color: #1f1f1f;
+  --vp-home-hero-name-background: none;
+  --vp-home-hero-image-background-image: radial-gradient(circle at center, rgba(47, 158, 68, 0.14) 0%, rgba(246, 247, 237, 0.65) 55%, transparent 75%);
+  --vp-home-hero-image-filter: blur(36px);
+
+  /* Custom Callout Blocks */
+  --vp-custom-block-tip-border: #2f9e44;
+  --vp-custom-block-tip-text: #1f1f1f;
+  --vp-custom-block-tip-bg: #f6f7ed;
+  --vp-custom-block-tip-code-bg: rgba(22, 101, 52, 0.08);
+
+  --vp-custom-block-info-border: #d8d8d4;
+  --vp-custom-block-info-text: #1f1f1f;
+  --vp-custom-block-info-bg: #f4f4f4;
+
+  --vp-custom-block-warning-border: #b45309;
+  --vp-custom-block-warning-bg: #fef9ee;
+
+  /* Code Blocks — Deep Charcoal Card */
+  --vp-code-block-bg: #181817;
+  --vp-code-bg: #f4f4f4;
+  --vp-code-color: #1f1f1f;
+
+  /* Navigation & Sidebar */
+  --vp-nav-bg-color: rgba(255, 255, 255, 0.92);
+  --vp-sidebar-bg-color: #f6f7ed;
+}
+
+.dark {
+  --vp-c-bg: #141413;
+  --vp-c-bg-alt: #1b1b19;
+  --vp-c-bg-elv: #1f1f1d;
+  --vp-c-bg-soft: #222220;
+
+  --vp-c-text-1: #f6f7ed;
+  --vp-c-text-2: #c9c9c2;
+  --vp-c-text-3: #8f8f88;
+
+  --vp-c-border: #2e2e2a;
+  --vp-c-divider: #262623;
+  --vp-c-gutter: #262623;
+
+  --vp-c-brand-1: #4ade80;
+  --vp-c-brand-2: #22c55e;
+  --vp-c-brand-3: #16a34a;
+  --vp-c-brand-soft: rgba(74, 222, 128, 0.14);
+
+  --vp-button-brand-text: #141413;
+  --vp-button-brand-bg: #f6f7ed;
+  --vp-button-brand-hover-text: #141413;
+  --vp-button-brand-hover-bg: #4ade80;
+
+  --vp-button-alt-border: #383833;
+  --vp-button-alt-text: #f6f7ed;
+  --vp-button-alt-bg: #222220;
+  --vp-button-alt-hover-border: #4ade80;
+  --vp-button-alt-hover-bg: #2a2a27;
+
+  --vp-home-hero-name-color: #f6f7ed;
+  --vp-home-hero-image-background-image: radial-gradient(circle at center, rgba(74, 222, 128, 0.16) 0%, rgba(22, 101, 52, 0.12) 55%, transparent 75%);
+
+  --vp-custom-block-tip-border: #4ade80;
+  --vp-custom-block-tip-text: #f6f7ed;
+  --vp-custom-block-tip-bg: #1b221c;
+  --vp-custom-block-tip-code-bg: rgba(74, 222, 128, 0.12);
+
+  --vp-custom-block-info-border: #33332e;
+  --vp-custom-block-info-text: #f6f7ed;
+  --vp-custom-block-info-bg: #1e1e1c;
+
+  --vp-custom-block-warning-border: #f59e0b;
+  --vp-custom-block-warning-bg: #262015;
+
+  --vp-code-block-bg: #0e0e0d;
+  --vp-code-bg: #242421;
+  --vp-code-color: #f6f7ed;
+
+  --vp-nav-bg-color: rgba(20, 20, 19, 0.9);
+  --vp-sidebar-bg-color: #191917;
+}
+
+/* Editorial Typography Refinements */
+body {
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.VPHero .name,
+.VPHero .text {
+  letter-spacing: -0.025em;
+}
+
+.VPHero .VPButton {
+  border-radius: 9999px;
+  font-weight: 600;
+  padding: 0 22px;
+}
+
+/* Home Hero Card Accent */
+.VPHome .VPHero {
+  padding-bottom: 40px;
+}
+
+.VPFeature {
+  border-radius: 16px !important;
+  border: 1px solid var(--vp-c-border) !important;
+  background-color: var(--vp-c-bg-soft) !important;
+  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.VPFeature:hover {
+  border-color: var(--vp-c-brand-2) !important;
+  background-color: var(--vp-c-bg-alt) !important;
+  transform: translateY(-2px);
+}
+
+.dark .VPFeature:hover {
+  background-color: #20231e !important;
+}
+
+/* Sidebar Active Pill Style */
+.VPSidebarItem.is-active > .item > .link {
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+}
+
+/* Screenshot Presentation & Responsive Desktop/Mobile Grids */
+.vp-doc img {
+  border-radius: 14px;
+  border: 1px solid var(--vp-c-border);
+  box-shadow: 0 12px 32px -12px rgba(31, 31, 31, 0.12);
+  background: var(--vp-c-bg);
+}
+
+.dark .vp-doc img {
+  box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.55);
+}
+
+.pp-shot-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.35fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin: 20px 0 28px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--vp-c-bg-alt);
+  border: 1px solid var(--vp-c-border);
+}
+
+.pp-shot-grid--equal {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pp-shot-grid p {
+  margin: 0 !important;
+}
+
+.pp-shot-grid img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.pp-shot-caption {
+  font-size: 0.85rem;
+  color: var(--vp-c-text-3);
+  margin-top: -14px;
+  margin-bottom: 24px;
+}
+
+.pp-pill-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 22px;
+}
+
+.pp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--vp-c-bg-alt);
+  border: 1px solid var(--vp-c-border);
+  color: var(--vp-c-text-1);
+}
+
+.pp-pill--dark {
+  background: #1f1f1f;
+  border-color: #1f1f1f;
+  color: #ffffff;
+}
+
+.dark .pp-pill--dark {
+  background: #f6f7ed;
+  border-color: #f6f7ed;
+  color: #141413;
+}
+
+.pp-pill--green {
+  background: var(--vp-c-brand-soft);
+  border-color: rgba(47, 158, 68, 0.28);
+  color: var(--vp-c-brand-1);
+}
+
+/* Crisp Tables */
+.vp-doc table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.vp-doc th {
+  background: var(--vp-c-bg-alt);
+  color: var(--vp-c-text-1);
+  font-weight: 600;
+}
+
+.vp-doc tr:nth-child(2n) {
+  background-color: var(--vp-c-bg-soft);
+}
+
+@media (max-width: 820px) {
+  .pp-shot-grid,
+  .pp-shot-grid--equal {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+}

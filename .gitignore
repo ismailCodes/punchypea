@@ -215,6 +215,9 @@ media/
 test_media/
 node_modules/
 theme/static/css/dist/
+docs-site/node_modules/
+docs-site/.vitepress/cache/
+docs-site/.vitepress/dist/
 *.sqlite3
 /.claude/worktrees
 .DS_Store

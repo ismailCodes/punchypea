@@ -7,28 +7,52 @@
 </p>
 
 <p align="center">
-  <strong>Open-source social media scheduling, approvals, analytics, and unified inbox studio.</strong>
+  <strong>Self-hosted pre-production canvas, social publishing studio, analytics, unified inbox, and 58-tool MCP server.</strong>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-indigo.svg" alt="License: AGPL-3.0"></a>
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-blue.svg" alt="Python 3.12+"></a>
-  <a href="https://www.djangoproject.com/"><img src="https://img.shields.io/badge/Django-5.x-emerald.svg" alt="Django 5.x"></a>
+  <a href="https://punchypea.doublebr.me"><strong>Website</strong></a> ·
+  <a href="https://punchypea.doublebr.me/docs/"><strong>Usage &amp; Technical Docs</strong></a> ·
+  <a href="https://punchypea.doublebr.me/docs/guide/visual-canvas"><strong>Visual Canvas</strong></a> ·
+  <a href="https://punchypea.doublebr.me/docs/guide/mcp-and-ai-studio"><strong>MCP Studio</strong></a> ·
+  <a href="#quick-start-docker"><strong>Self-Host with Docker</strong></a>
 </p>
 
 <p align="center">
-  <em>Community fork of <a href="https://github.com/brightbeanxyz/brightbean-studio">BrightBean Studio</a> · GNU AGPL-3.0.</em>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-16a34a.svg" alt="License: AGPL-3.0"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-1f1f1f.svg" alt="Python 3.12+"></a>
+  <a href="https://www.djangoproject.com/"><img src="https://img.shields.io/badge/Django-5.x-1f1f1f.svg" alt="Django 5.x"></a>
+  <a href="https://punchypea.doublebr.me/docs/guide/mcp-and-ai-studio"><img src="https://img.shields.io/badge/MCP-2025--03--26%20(58%20Tools)-166534.svg" alt="MCP 2025-03-26 (58 Tools)"></a>
 </p>
+
+<p align="center">
+  <em>Community fork of <a href="https://github.com/brightbeanxyz/brightbean-studio">BrightBean Studio</a> · GNU AGPL-3.0 · <a href="https://punchypea.doublebr.me">punchypea.doublebr.me</a></em>
+</p>
+
+---
+
+## Product Tour
+
+Full step-by-step creator walkthroughs with desktop &amp; mobile screenshots live at **[punchypea.doublebr.me/docs](https://punchypea.doublebr.me/docs/)**.
+
+| Visual Canvas &amp; Shot Inspiration | Multi-Workspace MCP &amp; AI Studio |
+|---|---|
+| ![PunchyPea Visual Canvas](docs-site/public/images/desktop/canvas-board.png) | ![PunchyPea MCP &amp; AI Studio](docs-site/public/images/desktop/mcp-studio.png) |
+| **2D Dot-Grid Pre-Production:** Columns, checklists, sub-boards, SVG connectors, FilmGrab/Open Deck/ShotDeck handoff, 1-click Shot Clipper, and automatic 5-color grading palettes. | **AI-Native Creator OS:** 58 annotated MCP tools, 3+6 resources, 5 prompts, OAuth 2.1 PKCE, multi-workspace keys, 1-click Claude/Cursor/Codex/Antigravity configs. |
+
+| Cross-Channel Analytics (`7D` / `30D` / `90D`) | Visual Calendar &amp; Multi-Platform Publishing |
+|---|---|
+| ![PunchyPea Analytics](docs-site/public/images/desktop/analytics-30d.png) | ![PunchyPea Calendar](docs-site/public/images/desktop/calendar.png) |
 
 ---
 
 ## About PunchyPea
 
-PunchyPea (PunchyPea Studio) is an open-source, self-hostable social media management platform built for creators, agencies, and teams. Plan, compose, schedule, approve, publish, and monitor content across Facebook, Instagram, LinkedIn, TikTok, YouTube, Pinterest, Threads, Bluesky, Google Business Profile, Mastodon, and DEV.to from a single multi-workspace dashboard.
+PunchyPea (PunchyPea Studio) is an open-source, self-hostable creator &amp; agency workspace platform built for video teams, solo creators, and AI-assisted workflows. Plan visual shot boards, vet ideas through a Kanban gate, compose and preview range-streamed video, schedule across 11 platforms (13 connectors), review client approvals without logins, track native analytics, triage your unified inbox, and connect Claude Code, Claude Desktop, Cursor, Codex, or Antigravity over MCP.
 
-Every feature is available out of the box with no per-seat, per-channel, or per-workspace limits. All platform integrations talk directly to official first-party APIs using your own developer credentials, so there is no aggregator middleman, no vendor lock-in, and no third party sitting between you and your data.
+> **New here?** Read the non-technical **[Usage Guide](https://punchypea.doublebr.me/docs/guide/)** on **[punchypea.doublebr.me/docs](https://punchypea.doublebr.me/docs/)** — or jump straight to the **[Docker Quickstart](https://punchypea.doublebr.me/docs/technical/docker-quickstart)** and **[System Requirements](https://punchypea.doublebr.me/docs/technical/requirements)**.
 
-> **Centralized rebranding:** Application name, tagline, support email, source repository URL, and SVG brand mark are centralized in [`config/brand.py`](config/brand.py) (and overridable via `APP_*` environment variables) alongside CSS design tokens in [`theme/static_src/src/styles.css`](theme/static_src/src/styles.css).
+Every feature ships out of the box with no per-seat, per-channel, or per-workspace fees. Platform integrations talk directly to official first-party APIs using your own credentials, and branding/theme tokens are centralized in [`config/brand.py`](config/brand.py) and [`theme/static_src/src/styles.css`](theme/static_src/src/styles.css).
 
 ## Features
 
