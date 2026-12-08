@@ -1,32 +1,24 @@
-"""Concrete MCP tool implementations.
+"""Concrete MCP tool implementations (core publishing, media, analytics, inbox).
 
-Every tool delegates to the same service-layer functions the REST API
-uses — ``apps.composer.services.create_post`` for writes, the same
-allowlist + permission checks, the same platform quota — so there's no
-MCP-only code path that can drift from REST validation.
-
-Tool result envelope mirrors the spec: a list of ``content`` blocks
-plus an ``isError`` flag. We serialize structured results as
-``{type: "text", text: "<json>"}`` because Claude clients render JSON
-in text blocks more reliably than the experimental ``json`` content
-type, and agents can always ``JSON.parse`` it.
+Domain tool packs live in focused sibling modules imported at the bottom of
+this module (`handlers_workspaces`, `handlers_boards`, `handlers_composer`,
+`handlers_ops`). Every tool delegates to the same service-layer functions and
+multi-workspace RBAC / allowlist resolution (`apps.mcp.context`) that the REST
+API uses so the two surfaces cannot drift.
 """
 
 from __future__ import annotations
 
-import json
-from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from ninja.errors import HttpError
 
 from apps.analytics.api_builders import build_account_analytics, build_post_analytics
 from apps.api.limits import check_platform_quota
-from apps.api.pagination import decode_offset_cursor, encode_offset_cursor
-from apps.api.schemas import PostResponse
-from apps.composer.models import PlatformPost, Post
+from apps.api.pagination import encode_offset_cursor
+from apps.api.scoping import get_accessible_scopes
+from apps.composer.models import PlatformPost
 from apps.composer.services import create_post, transition_platform_post
 from apps.inbox.models import InboxMessage, InboxReply
 from apps.inbox.services import (
@@ -36,158 +28,122 @@ from apps.inbox.services import (
     send_reply_now,
     update_reply_draft,
 )
+from apps.mcp.context import (
+    WORKSPACE_TARGET_PROPERTIES,
+    activate_scope,
+    actor_user,
+    filter_scopes_by_perm,
+    get_post_for_context,
+    parse_iso_datetime,
+    parse_pagination,
+    parse_tags_list,
+    parse_uuid,
+    precheck_perm,
+    require_perm,
+    resolve_allowed_account,
+    resolve_candidates,
+    resolve_list_scopes,
+    resolve_media_folder,
+    resolve_scope,
+    serialize_media,
+    serialize_post,
+    visible_media_qs_for_scopes,
+    visible_posts_qs_for_scopes,
+    wrap_text,
+)
 from apps.mcp.protocol import INVALID_PARAMS, JsonRpcError
 from apps.mcp.tools import Tool, register_tool
-from apps.social_accounts.models import SocialAccount
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-def _wrap_text(payload: Any) -> dict:
-    """Return MCP's text-content envelope around a JSON-serializable value.
-
-    Most Claude clients render text blocks reliably; the experimental
-    ``json`` content type isn't universally supported yet. Agents can
-    always ``JSON.parse`` the returned text.
-    """
-    return {
-        "content": [{"type": "text", "text": json.dumps(payload, default=str)}],
-        "isError": False,
-    }
+# Preserve backwards-compatible helper bindings used by existing unit tests.
+_wrap_text = wrap_text
+_require_perm = require_perm
+_parse_uuid = parse_uuid
+_parse_iso_datetime = parse_iso_datetime
+_serialize_media = serialize_media
 
 
-def _require_perm(context: dict[str, Any], permission_key: str) -> None:
-    """Re-check a workspace permission inside a tool handler.
-
-    Mirrors REST's ``_require_perm`` so MCP can't be used to bypass
-    permissions that the REST surface enforces.
-    """
-    membership = context["membership"]
-    if not membership.effective_permissions.get(permission_key, False):
-        raise JsonRpcError(INVALID_PARAMS, f"Permission denied: {permission_key}")
+def _resolve_inbox_candidates(api_key, *, args: dict[str, Any] | None = None, context: dict[str, Any] | None = None):
+    if context is not None:
+        return resolve_candidates(args or {}, context)
+    return get_accessible_scopes(api_key)
 
 
-def _parse_uuid(value: Any, field_name: str) -> UUID:
-    if not isinstance(value, str):
-        raise JsonRpcError(INVALID_PARAMS, f"{field_name} must be a string UUID")
+def _visible_inbox_qs_for_scopes(scopes):
+    clauses = Q()
+    any_clause = False
+    for scope in scopes:
+        allowed_ids = list(scope.allowlisted_account_ids)
+        if allowed_ids:
+            clauses |= Q(workspace_id=scope.workspace.id, social_account_id__in=allowed_ids)
+            any_clause = True
+    if not any_clause:
+        return InboxMessage.objects.none()
+    return InboxMessage.objects.filter(clauses).select_related("social_account")
+
+
+def _get_inbox_message_for_key(
+    api_key,
+    message_id_str: str,
+    *,
+    args: dict[str, Any] | None = None,
+    context: dict[str, Any] | None = None,
+) -> InboxMessage:
+    message_id = _parse_uuid(message_id_str, "message_id")
+    candidates = _resolve_inbox_candidates(api_key, args=args, context=context)
     try:
-        return UUID(value)
-    except (TypeError, ValueError) as exc:
-        raise JsonRpcError(INVALID_PARAMS, f"{field_name} is not a valid UUID") from exc
+        message = _visible_inbox_qs_for_scopes(candidates).prefetch_related("replies__author").get(id=message_id)
+    except InboxMessage.DoesNotExist as exc:
+        raise JsonRpcError(INVALID_PARAMS, "Inbox message not found") from exc
+    if context is not None:
+        scope = next(s for s in candidates if s.workspace.id == message.workspace_id)
+        activate_scope(context, scope)
+    return message
 
 
-def _resolve_allowed_account(api_key, social_account_id_str: str) -> SocialAccount:
-    sa_id = _parse_uuid(social_account_id_str, "social_account_id")
-    allowed = {sa.id for sa in api_key.social_accounts.all()}
-    if sa_id not in allowed:
-        raise JsonRpcError(INVALID_PARAMS, "social_account_id is not in this API key's allowlist")
-    return SocialAccount.objects.get(id=sa_id)
-
-
-def _resolve_media_folder(workspace, args: dict):
-    """Resolve an optional ``folder_id`` arg to a MediaFolder in the workspace's org.
-
-    Shared by the upload tools so they scope folders identically.
-    """
-    folder_id_raw = args.get("folder_id")
-    if not folder_id_raw:
-        return None
-    from apps.media_library.models import MediaFolder
-
+def _get_inbox_reply_for_key(
+    api_key,
+    reply_id_str: str,
+    *,
+    args: dict[str, Any] | None = None,
+    context: dict[str, Any] | None = None,
+) -> InboxReply:
+    reply_id = _parse_uuid(reply_id_str, "reply_id")
+    candidates = _resolve_inbox_candidates(api_key, args=args, context=context)
+    clauses = Q()
+    any_clause = False
+    for scope in candidates:
+        allowed_ids = list(scope.allowlisted_account_ids)
+        if allowed_ids:
+            clauses |= Q(
+                inbox_message__workspace_id=scope.workspace.id, inbox_message__social_account_id__in=allowed_ids
+            )
+            any_clause = True
+    if not any_clause:
+        raise JsonRpcError(INVALID_PARAMS, "Reply not found")
     try:
-        return MediaFolder.objects.get(
-            id=_parse_uuid(folder_id_raw, "folder_id"),
-            organization=workspace.organization,
+        reply = (
+            InboxReply.objects.select_related("inbox_message", "inbox_message__social_account", "author")
+            .filter(clauses)
+            .get(id=reply_id)
         )
-    except MediaFolder.DoesNotExist as exc:
-        raise JsonRpcError(INVALID_PARAMS, "folder_id not found in this organization") from exc
+    except InboxReply.DoesNotExist as exc:
+        raise JsonRpcError(INVALID_PARAMS, "Reply not found") from exc
+    if context is not None:
+        scope = next(s for s in candidates if s.workspace.id == reply.inbox_message.workspace_id)
+        activate_scope(context, scope)
+    return reply
 
 
-def _parse_media_tags(args: dict) -> list:
-    """Validate an optional ``tags`` arg as a list of strings."""
-    tags = args.get("tags") or []
-    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
-        raise JsonRpcError(INVALID_PARAMS, "tags must be a list of strings")
-    return tags
+def _serialize_inbox_message(message: InboxMessage) -> dict:
+    from apps.api.schemas import InboxMessageResponse
+
+    return InboxMessageResponse.from_message(message, include_replies=True).model_dump(mode="json")
 
 
-def _can_view_internal_notes(context: dict[str, Any]) -> bool:
-    """Whether this MCP caller may see a post's team-only ``internal_notes``.
+def _serialize_inbox_reply(reply: InboxReply) -> dict:
+    from apps.api.schemas import InboxReplyResponse
 
-    Mirrors the REST router's check: visibility is gated on ``create_posts``,
-    the permission held by exactly the workspace roles the composer lets view
-    internal notes (i.e. not client/viewer). ``get_post`` isn't permission-
-    gated, so without this an OAuth client/viewer could read team notes.
-    """
-    membership = context.get("membership")
-    return bool(membership and membership.effective_permissions.get("create_posts", False))
-
-
-def _serialize_post(post: Post, context: dict[str, Any]) -> dict:
-    """Serialize a Post for an MCP tool response.
-
-    Delegates to the same Pydantic schema the REST router returns so
-    the two surfaces cannot drift in either field set or wire format.
-    ``internal_notes`` is redacted unless the caller may view it (see
-    ``_can_view_internal_notes``).
-    """
-    return PostResponse.from_post(post, include_internal_notes=_can_view_internal_notes(context)).model_dump(
-        mode="json"
-    )
-
-
-def _visible_posts_qs(api_key):
-    """Posts this API key may see, as a queryset.
-
-    Same rule as REST's ``_get_workspace_post``: in the key's workspace,
-    with at least one platform target, and *every* target allowlisted — so a
-    partial-scope key never learns about siblings. Expressed in SQL (rather
-    than filtering child rows in Python) so callers can order, filter and
-    paginate on it without scanning rows they may not see.
-    """
-    allowed = [sa.id for sa in api_key.social_accounts.all()]
-    # A key can end up with an empty allowlist at runtime (its last account was
-    # disconnected/deleted). Short-circuit rather than leaning on Django folding
-    # ``__in=[]`` inside an ``exclude`` into a no-op: fail closed explicitly.
-    if not allowed:
-        return Post.objects.none()
-    children = PlatformPost.objects.filter(post_id=OuterRef("pk"))
-    return (
-        Post.objects.filter(workspace_id=api_key.workspace_id)
-        .filter(Exists(children))
-        .exclude(Exists(children.exclude(social_account_id__in=allowed)))
-    )
-
-
-def _get_post_for_key(api_key, post_id_str: str) -> Post:
-    """Allowlist-respecting Post fetch shared by ``get_post`` / ``cancel_post``.
-
-    Out-of-scope and nonexistent both surface as "Post not found" — the API
-    never reveals which is which.
-    """
-    post_id = _parse_uuid(post_id_str, "post_id")
-    try:
-        return _visible_posts_qs(api_key).prefetch_related("platform_posts__social_account").get(id=post_id)
-    except Post.DoesNotExist as exc:
-        raise JsonRpcError(INVALID_PARAMS, "Post not found") from exc
-
-
-def _parse_iso_datetime(value: Any, field_name: str) -> datetime:
-    if not isinstance(value, str):
-        raise JsonRpcError(INVALID_PARAMS, f"{field_name} must be a string")
-    try:
-        # ``fromisoformat`` accepts trailing 'Z' starting in Python 3.11.
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except (TypeError, ValueError) as exc:
-        raise JsonRpcError(INVALID_PARAMS, f"{field_name} must be ISO 8601") from exc
-    # Interpret a tz-less value as UTC (the documented contract) so it lands on
-    # the USE_TZ model as an aware instant — otherwise Django stores it naive
-    # (RuntimeWarning) and the workspace-tz list views re-localize it wrongly.
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return parsed
+    return InboxReplyResponse.from_reply(reply).model_dump(mode="json")
 
 
 # ---------------------------------------------------------------------------
@@ -196,27 +152,39 @@ def _parse_iso_datetime(value: Any, field_name: str) -> datetime:
 
 
 def _list_accounts(args: dict, context: dict[str, Any]) -> dict:
-    api_key = context["api_key"]
-    # Reuse the REST schema so MCP and REST stay byte-identical (Gap 4 + 5).
     from apps.api.schemas import AccountSummary
 
-    accounts = [AccountSummary.from_social_account(sa).model_dump(mode="json") for sa in api_key.social_accounts.all()]
-    return _wrap_text({"accounts": accounts})
+    scopes = resolve_list_scopes(args, context)
+    seen: set = set()
+    accounts: list[dict[str, Any]] = []
+    for scope in scopes:
+        for sa in scope.allowlisted_accounts:
+            if sa.id not in seen:
+                seen.add(sa.id)
+                accounts.append(AccountSummary.from_social_account(sa).model_dump(mode="json"))
+    return wrap_text({"accounts": accounts})
 
 
 register_tool(
     Tool(
         name="list_accounts",
+        category="accounts",
+        title="List Social Accounts",
         description=(
-            "List the social media accounts this API key is allowed to act on. "
-            "Returns id, platform, account_name, account_handle, connection_status, char_limit, "
+            "List the social media accounts this credential is allowed to act on. "
+            "Returns id, workspace_id, platform, account_name, account_handle, connection_status, char_limit, "
             "escaped_chars, needs_title, supports_first_comment, requires_video, and requires_media. "
-            "Call this first to discover which "
-            "social_account_id values are valid and what each platform requires."
+            "Optionally pass workspace_id or workspace_slug to filter to a single workspace."
         ),
-        input_schema={"type": "object", "properties": {}, "additionalProperties": False},
+        input_schema={
+            "type": "object",
+            "properties": {**WORKSPACE_TARGET_PROPERTIES},
+            "additionalProperties": False,
+        },
         handler=_list_accounts,
         read_only=True,
+        idempotent=True,
+        example_prompt="List all connected social accounts I can publish to across my workspaces.",
     )
 )
 
@@ -227,19 +195,19 @@ register_tool(
 
 
 def _create_draft(args: dict, context: dict[str, Any]) -> dict:
-    _require_perm(context, "create_posts")
-    api_key = context["api_key"]
+    precheck_perm(args, context, "create_posts")
     if "social_account_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "social_account_id is required")
     if "caption" not in args:
         raise JsonRpcError(INVALID_PARAMS, "caption is required")
-    sa = _resolve_allowed_account(api_key, args["social_account_id"])
+    sa, scope = resolve_allowed_account(args, context, args["social_account_id"])
+    require_perm(context, "create_posts", scope=scope)
     proposed_publish_at = None
     if args.get("proposed_publish_at") is not None:
-        proposed_publish_at = _parse_iso_datetime(args["proposed_publish_at"], "proposed_publish_at")
+        proposed_publish_at = parse_iso_datetime(args["proposed_publish_at"], "proposed_publish_at")
     try:
         post = create_post(
-            workspace=api_key.workspace,
+            workspace=scope.workspace,
             social_account=sa,
             caption=args["caption"],
             title=args.get("title", ""),
@@ -247,25 +215,28 @@ def _create_draft(args: dict, context: dict[str, Any]) -> dict:
             internal_notes=args.get("internal_notes", ""),
             media_asset_ids=args.get("media_asset_ids") or [],
             proposed_publish_at=proposed_publish_at,
-            author=api_key.issued_by if api_key.issued_by_id else None,
+            author=actor_user(context),
             status="draft",
         )
     except ValueError as exc:
         raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
-    return _wrap_text(_serialize_post(post, context))
+    return wrap_text(serialize_post(post, scope))
 
 
 register_tool(
     Tool(
         name="create_draft",
+        category="publishing",
+        title="Create Draft Post",
         description=(
             "Create a draft post against a connected account. The draft is saved but not "
-            "queued for publishing; call schedule_post or the schedule tool later to publish. "
+            "queued for publishing; call schedule_draft or update_draft later to refine or publish. "
             "Optionally record a non-binding proposed_publish_at suggestion."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "social_account_id": {
                     "type": "string",
                     "format": "uuid",
@@ -303,34 +274,30 @@ register_tool(
             "additionalProperties": False,
         },
         handler=_create_draft,
+        required_permissions=("create_posts",),
+        example_prompt="Create a YouTube draft for my teaser video with internal production notes.",
     )
 )
 
 
 # ---------------------------------------------------------------------------
-# Tool: schedule_post — create + queue for publishing in one step
+# Tool: schedule_post
 # ---------------------------------------------------------------------------
 
 
 def _schedule_post(args: dict, context: dict[str, Any]) -> dict:
-    # Mirrors the REST contract: scheduling sends the post into the
-    # publisher's poll loop, which the composer permission model gates
-    # on ``publish_directly`` (see apps/composer/views.py:797). Tools/
-    # call to ``schedule_post`` requires the same.
-    _require_perm(context, "create_posts")
-    _require_perm(context, "publish_directly")
-    api_key = context["api_key"]
+    precheck_perm(args, context, "create_posts")
+    precheck_perm(args, context, "publish_directly")
     if "social_account_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "social_account_id is required")
     if "caption" not in args:
         raise JsonRpcError(INVALID_PARAMS, "caption is required")
     if "scheduled_at" not in args:
         raise JsonRpcError(INVALID_PARAMS, "scheduled_at is required (ISO 8601)")
-    scheduled_at = _parse_iso_datetime(args["scheduled_at"], "scheduled_at")
-    sa = _resolve_allowed_account(api_key, args["social_account_id"])
-    # Platform quota is shared with REST; ``check_platform_quota``
-    # raises ``HttpError(429,...)`` which we re-shape into a JSON-RPC
-    # error so MCP clients see structured feedback rather than HTTP.
+    scheduled_at = parse_iso_datetime(args["scheduled_at"], "scheduled_at")
+    sa, scope = resolve_allowed_account(args, context, args["social_account_id"])
+    require_perm(context, "create_posts", scope=scope)
+    require_perm(context, "publish_directly", scope=scope)
     try:
         check_platform_quota(sa)
     except HttpError as exc:
@@ -340,7 +307,7 @@ def _schedule_post(args: dict, context: dict[str, Any]) -> dict:
         ) from exc
     try:
         post = create_post(
-            workspace=api_key.workspace,
+            workspace=scope.workspace,
             social_account=sa,
             caption=args["caption"],
             title=args.get("title", ""),
@@ -348,17 +315,19 @@ def _schedule_post(args: dict, context: dict[str, Any]) -> dict:
             internal_notes=args.get("internal_notes", ""),
             media_asset_ids=args.get("media_asset_ids") or [],
             scheduled_at=scheduled_at,
-            author=api_key.issued_by if api_key.issued_by_id else None,
+            author=actor_user(context),
             status="scheduled",
         )
     except ValueError as exc:
         raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
-    return _wrap_text(_serialize_post(post, context))
+    return wrap_text(serialize_post(post, scope))
 
 
 register_tool(
     Tool(
         name="schedule_post",
+        category="publishing",
+        title="Schedule Post",
         description=(
             "Create a post and schedule it to publish at a specific UTC timestamp. "
             "The publisher polls every ~15s and will fire the post once the time elapses. "
@@ -369,6 +338,7 @@ register_tool(
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "social_account_id": {"type": "string", "format": "uuid"},
                 "caption": {"type": "string", "maxLength": 10000},
                 "scheduled_at": {
@@ -393,6 +363,9 @@ register_tool(
             "additionalProperties": False,
         },
         handler=_schedule_post,
+        open_world=True,
+        required_permissions=("create_posts", "publish_directly"),
+        example_prompt="Schedule our release announcement post on LinkedIn for next Tuesday at 14:00 UTC.",
     )
 )
 
@@ -405,27 +378,31 @@ register_tool(
 def _get_post(args: dict, context: dict[str, Any]) -> dict:
     if "post_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "post_id is required")
-    api_key = context["api_key"]
-    post = _get_post_for_key(api_key, args["post_id"])
-    return _wrap_text(_serialize_post(post, context))
+    post, scope = get_post_for_context(args, context, args["post_id"])
+    return wrap_text(serialize_post(post, scope))
 
 
 register_tool(
     Tool(
         name="get_post",
+        category="publishing",
+        title="Get Post",
         description=(
             "Retrieve a post by ID, including aggregate status and per-platform child state. "
-            "Returns 'Post not found' for posts outside the API key's allowlist (same as for "
-            "truly nonexistent IDs — the API never reveals which is which)."
+            "Returns 'Post not found' for posts outside this credential's workspace/account scope."
         ),
         input_schema={
             "type": "object",
-            "properties": {"post_id": {"type": "string", "format": "uuid"}},
+            "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
+                "post_id": {"type": "string", "format": "uuid"},
+            },
             "required": ["post_id"],
             "additionalProperties": False,
         },
         handler=_get_post,
         read_only=True,
+        idempotent=True,
     )
 )
 
@@ -441,40 +418,25 @@ _MCP_POST_LIMIT_MAX = 100
 
 def _list_posts(args: dict, context: dict[str, Any]) -> dict:
     api_key = context["api_key"]
-
     status = args.get("status")
     if status is not None and status not in PlatformPost.Status.values:
         raise JsonRpcError(INVALID_PARAMS, f"status must be one of {', '.join(PlatformPost.Status.values)}")
 
-    # ``or`` would swallow an explicit 0 as "unset" and hand back the default.
-    raw_limit = args.get("limit")
-    try:
-        limit = _MCP_POST_LIMIT_DEFAULT if raw_limit is None else int(raw_limit)
-    except (TypeError, ValueError) as exc:
-        raise JsonRpcError(INVALID_PARAMS, f"limit must be an integer between 1 and {_MCP_POST_LIMIT_MAX}") from exc
-    if limit < 1 or limit > _MCP_POST_LIMIT_MAX:
-        raise JsonRpcError(INVALID_PARAMS, f"limit must be between 1 and {_MCP_POST_LIMIT_MAX}")
+    limit, offset = parse_pagination(args, default_limit=_MCP_POST_LIMIT_DEFAULT, max_limit=_MCP_POST_LIMIT_MAX)
+    scopes = resolve_list_scopes(args, context)
+    scope_by_ws = {s.workspace.id: s for s in scopes}
 
-    try:
-        offset = decode_offset_cursor(args.get("cursor"))
-    except ValueError as exc:
-        raise JsonRpcError(INVALID_PARAMS, "cursor is not a valid pagination cursor") from exc
-
-    # The allowlist lives in the queryset (see ``_visible_posts_qs``), so paging
-    # is over posts this key can actually see — no scan cap, nothing silently
-    # dropped. ``id`` tiebreaks ``-created_at`` to keep offsets stable.
-    qs = _visible_posts_qs(api_key).prefetch_related("platform_posts__social_account")
+    qs = visible_posts_qs_for_scopes(api_key, scopes).prefetch_related("platform_posts__social_account")
     if status:
         qs = qs.filter(Exists(PlatformPost.objects.filter(post_id=OuterRef("pk"), status=status)))
     qs = qs.order_by("-created_at", "id")
 
-    # limit + 1 probes for a next page without a second COUNT query.
     rows = list(qs[offset : offset + limit + 1])
     has_more = len(rows) > limit
     rows = rows[:limit]
-    return _wrap_text(
+    return wrap_text(
         {
-            "posts": [_serialize_post(post, context) for post in rows],
+            "posts": [serialize_post(post, scope_by_ws[post.workspace_id]) for post in rows],
             "limit": limit,
             "next_cursor": encode_offset_cursor(offset + limit) if has_more else None,
         }
@@ -484,17 +446,16 @@ def _list_posts(args: dict, context: dict[str, Any]) -> dict:
 register_tool(
     Tool(
         name="list_posts",
+        category="publishing",
+        title="List Posts",
         description=(
-            "List posts in this API key's workspace, newest first (by creation time). Fills the gap "
-            "left by get_post (which needs an id you may not have yet). Each item has the same shape "
-            "as get_post (aggregate status + per-platform child state). Only posts whose every "
-            "platform target is in the key's allowlist are returned. Optional `status` filter and "
-            "`limit` (default 50, max 100). When more posts remain, `next_cursor` is non-null — pass "
-            "it back as `cursor` for the next page; a null `next_cursor` means you have them all."
+            "List posts across accessible workspaces (or filter to one workspace via workspace_id / workspace_slug), "
+            "newest first. Only posts whose platform targets are allowed for this credential are returned."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "status": {
                     "type": "string",
                     "enum": list(PlatformPost.Status.values),
@@ -515,6 +476,8 @@ register_tool(
         },
         handler=_list_posts,
         read_only=True,
+        idempotent=True,
+        example_prompt="List all draft and scheduled posts across my accessible workspaces.",
     )
 )
 
@@ -527,21 +490,14 @@ register_tool(
 def _cancel_post(args: dict, context: dict[str, Any]) -> dict:
     from django.db import transaction
 
-    _require_perm(context, "create_posts")
+    precheck_perm(args, context, "create_posts")
     if "post_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "post_id is required")
-    api_key = context["api_key"]
-    post = _get_post_for_key(api_key, args["post_id"])
+    post, scope = get_post_for_context(args, context, args["post_id"])
+    require_perm(context, "create_posts", scope=scope)
     scheduled = [pp for pp in post.platform_posts.all() if pp.status == "scheduled"]
     if not scheduled:
         raise JsonRpcError(INVALID_PARAMS, "No scheduled platform posts to cancel")
-    # Wrap the per-child loop in a single outer atomic so a mid-loop
-    # ValueError (concurrent admin transition, state-machine rejection
-    # on a later child) rolls back any earlier ``draft`` commits.
-    # Mirrors the REST ``/cancel`` route's atomic block — without this,
-    # a multi-account post could end up in a mixed draft/scheduled state
-    # that neither the publisher nor the agent expects. Codex PR #53
-    # flagged this asymmetry between REST and MCP.
     with transaction.atomic():
         for pp in scheduled:
             try:
@@ -549,62 +505,56 @@ def _cancel_post(args: dict, context: dict[str, Any]) -> dict:
             except ValueError as exc:
                 raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
     post.refresh_from_db()
-    return _wrap_text(_serialize_post(post, context))
+    return wrap_text(serialize_post(post, scope))
 
 
 register_tool(
     Tool(
         name="cancel_post",
+        category="publishing",
+        title="Cancel Scheduled Post",
         description=(
             "Cancel a scheduled post, transitioning it back to draft. "
             "No-op error if there are no scheduled children to cancel."
         ),
         input_schema={
             "type": "object",
-            "properties": {"post_id": {"type": "string", "format": "uuid"}},
+            "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
+                "post_id": {"type": "string", "format": "uuid"},
+            },
             "required": ["post_id"],
             "additionalProperties": False,
         },
         handler=_cancel_post,
+        required_permissions=("create_posts",),
     )
 )
 
 
 # ---------------------------------------------------------------------------
-# Tool: schedule_draft — REST-parity transition of an existing draft post
+# Tool: schedule_draft
 # ---------------------------------------------------------------------------
 
 
 def _schedule_draft(args: dict, context: dict[str, Any]) -> dict:
-    """Promote every draft child of an existing post to ``scheduled``.
-
-    Mirrors the REST ``POST /api/v1/posts/{post_id}/schedule`` route.
-    Closes the asymmetry where MCP previously had no way to transition
-    an existing draft to scheduled — ``schedule_post`` always creates a
-    NEW post in scheduled state. Without this tool, "draft now, schedule
-    later" via pure MCP forced clients to recreate the post or fall back
-    to REST for the one transition.
-    """
     from django.db import transaction
 
-    _require_perm(context, "create_posts")
-    # Same permission contract as the REST route: pushing a post into
-    # the publisher's poll loop requires ``publish_directly``.
-    _require_perm(context, "publish_directly")
+    precheck_perm(args, context, "create_posts")
+    precheck_perm(args, context, "publish_directly")
     if "post_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "post_id is required")
     if "scheduled_at" not in args:
         raise JsonRpcError(INVALID_PARAMS, "scheduled_at is required (ISO 8601)")
-    scheduled_at = _parse_iso_datetime(args["scheduled_at"], "scheduled_at")
+    scheduled_at = parse_iso_datetime(args["scheduled_at"], "scheduled_at")
 
-    api_key = context["api_key"]
-    post = _get_post_for_key(api_key, args["post_id"])
+    post, scope = get_post_for_context(args, context, args["post_id"])
+    require_perm(context, "create_posts", scope=scope)
+    require_perm(context, "publish_directly", scope=scope)
     drafts = [pp for pp in post.platform_posts.all() if pp.status == "draft"]
     if not drafts:
         raise JsonRpcError(INVALID_PARAMS, "No draft platform posts to schedule")
 
-    # Per-platform 24h quota check, one per child, BEFORE we mutate
-    # anything — over-quota fails the whole call with no partial commit.
     for pp in drafts:
         try:
             check_platform_quota(pp.social_account)
@@ -614,11 +564,6 @@ def _schedule_draft(args: dict, context: dict[str, Any]) -> dict:
                 f"Per-platform daily quota reached for {pp.social_account.platform}: {exc.message}",
             ) from exc
 
-    # Wrap the per-child loop in a single outer atomic — same reasoning
-    # as ``cancel_post``: a mid-loop ValueError (concurrent admin
-    # transition, state-machine rejection on a later child, workspace
-    # approval-mode rejection from ``transition_platform_post``) rolls
-    # back any earlier ``scheduled`` commits.
     with transaction.atomic():
         for pp in drafts:
             try:
@@ -626,24 +571,22 @@ def _schedule_draft(args: dict, context: dict[str, Any]) -> dict:
             except ValueError as exc:
                 raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
     post.refresh_from_db()
-    return _wrap_text(_serialize_post(post, context))
+    return wrap_text(serialize_post(post, scope))
 
 
 register_tool(
     Tool(
         name="schedule_draft",
+        category="publishing",
+        title="Schedule Existing Draft",
         description=(
-            "Schedule an EXISTING draft post — transitions every draft child to scheduled "
-            "at the given UTC timestamp. Use this for the two-step flow "
-            "'create_draft now, schedule_draft later'. For one-shot create-and-schedule, "
-            "use schedule_post instead. Requires both create_posts and publish_directly. "
-            "Refused when the post can't publish: accounts with requires_video need a video "
-            "attached, those with requires_media need at least one media item, and a Pinterest "
-            "draft needs a board chosen in the composer."
+            "Schedule an existing draft post — transitions every draft child to scheduled "
+            "at the given UTC timestamp. Requires both create_posts and publish_directly."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "post_id": {"type": "string", "format": "uuid"},
                 "scheduled_at": {
                     "type": "string",
@@ -654,47 +597,31 @@ register_tool(
             "additionalProperties": False,
         },
         handler=_schedule_draft,
+        open_world=True,
+        required_permissions=("create_posts", "publish_directly"),
     )
 )
 
 
 # ---------------------------------------------------------------------------
-# Media tools: search_media, get_media, upload_media (Gap 1 + 1b)
+# Media tools: search_media, get_media, upload_media, presigned upload
 # ---------------------------------------------------------------------------
 
 
 _MCP_MEDIA_LIMIT_DEFAULT = 20
 _MCP_MEDIA_LIMIT_MAX = 100
-# JSON-RPC payload sanity cap. Kept below Django's DATA_UPLOAD_MAX_MEMORY_SIZE
-# default of 2.5 MB so this check fires with a structured JSON-RPC error
-# before Django's RequestDataTooBig fires with an opaque HTML 500.
-# For anything larger, agents must use POST /api/v1/media/ over REST.
 _MCP_UPLOAD_MAX_BYTES = 1024 * 1024  # 1 MB raw
 
-
-def _visible_media_qs(api_key):
-    from apps.media_library.models import MediaAsset
-
-    workspace = api_key.workspace
-    return MediaAsset.objects.for_workspace_with_shared(
-        workspace_id=workspace.id,
-        organization_id=workspace.organization_id,
-    )
-
-
-def _serialize_media(asset) -> dict:
-    """Return the same shape as ``GET /api/v1/media/{id}``."""
-    from apps.api.schemas import MediaAssetResponse
-
-    return MediaAssetResponse.from_asset(asset, last_used_at=getattr(asset, "last_used_at", None)).model_dump(
-        mode="json"
-    )
+_MCP_PRESIGN_LOCAL_MODE_MSG = (
+    "Presigned upload is not available on this deployment's storage. Use "
+    "upload_media (base64, <=1 MB) or POST /api/v1/media/ (multipart) instead."
+)
 
 
 def _search_media(args: dict, context: dict[str, Any]) -> dict:
     from apps.media_library.models import MediaAsset
 
-    api_key = context["api_key"]
+    scopes = resolve_list_scopes(args, context)
     query = args.get("query") or None
     media_type = args.get("media_type") or None
     tags = args.get("tags") or []
@@ -704,14 +631,11 @@ def _search_media(args: dict, context: dict[str, Any]) -> dict:
     if limit < 1 or limit > _MCP_MEDIA_LIMIT_MAX:
         raise JsonRpcError(INVALID_PARAMS, f"limit must be between 1 and {_MCP_MEDIA_LIMIT_MAX}")
 
-    qs = MediaAsset.objects.with_last_used_at(_visible_media_qs(api_key))
-    # Default to ``completed`` so agents never reference half-processed
-    # assets via MCP. Mirrors the REST default.
-    qs = qs.filter(processing_status="completed")
+    qs = MediaAsset.objects.with_last_used_at(visible_media_qs_for_scopes(scopes)).filter(processing_status="completed")
     if media_type:
         qs = qs.filter(media_type=media_type)
     if folder_id_raw:
-        qs = qs.filter(folder_id=_parse_uuid(folder_id_raw, "folder_id"))
+        qs = qs.filter(folder_id=parse_uuid(folder_id_raw, "folder_id"))
     if is_starred is not None:
         qs = qs.filter(is_starred=bool(is_starred))
     if isinstance(tags, list):
@@ -723,20 +647,22 @@ def _search_media(args: dict, context: dict[str, Any]) -> dict:
         qs = MediaAsset.objects.search(query, queryset=qs)
 
     qs = qs.order_by("-created_at", "id")[:limit]
-    return _wrap_text({"items": [_serialize_media(a) for a in qs]})
+    return wrap_text({"items": [serialize_media(a) for a in qs]})
 
 
 register_tool(
     Tool(
         name="search_media",
+        category="media",
+        title="Search Media Library",
         description=(
-            "Find media assets already uploaded to this workspace. Defaults to the 20 most "
-            "recent assets that are ready to reference. Use this before uploading to avoid "
-            "duplicating evergreen content. Returns the same item shape as GET /api/v1/media/."
+            "Find media assets already uploaded across accessible workspaces (and shared org folders). "
+            "Defaults to the 20 most recent completed assets."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "query": {
                     "type": "string",
                     "description": "Optional substring match on filename and tags.",
@@ -763,6 +689,7 @@ register_tool(
         },
         handler=_search_media,
         read_only=True,
+        idempotent=True,
     )
 )
 
@@ -772,42 +699,45 @@ def _get_media(args: dict, context: dict[str, Any]) -> dict:
 
     if "media_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "media_id is required")
-    media_id = _parse_uuid(args["media_id"], "media_id")
-    api_key = context["api_key"]
-    qs = MediaAsset.objects.with_last_used_at(_visible_media_qs(api_key))
+    media_id = parse_uuid(args["media_id"], "media_id")
+    candidates = resolve_candidates(args, context)
+    qs = MediaAsset.objects.with_last_used_at(visible_media_qs_for_scopes(candidates))
     try:
         asset = qs.get(id=media_id)
     except MediaAsset.DoesNotExist as exc:
         raise JsonRpcError(INVALID_PARAMS, "Media asset not found") from exc
-    return _wrap_text(_serialize_media(asset))
+    if asset.workspace_id:
+        scope = next(s for s in candidates if s.workspace.id == asset.workspace_id)
+        activate_scope(context, scope)
+    return wrap_text(serialize_media(asset))
 
 
 register_tool(
     Tool(
         name="get_media",
+        category="media",
+        title="Get Media Asset",
         description=(
-            "Retrieve a single media asset by id. Same response shape as "
-            "GET /api/v1/media/{id}. Use this to poll an upload's processing_status "
+            "Retrieve a single media asset by ID. Use this to poll an upload's processing_status "
             "until it transitions from 'pending' to 'completed'."
         ),
         input_schema={
             "type": "object",
-            "properties": {"media_id": {"type": "string", "format": "uuid"}},
+            "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
+                "media_id": {"type": "string", "format": "uuid"},
+            },
             "required": ["media_id"],
             "additionalProperties": False,
         },
         handler=_get_media,
         read_only=True,
+        idempotent=True,
     )
 )
 
 
 def _upload_media(args: dict, context: dict[str, Any]) -> dict:
-    """MCP-side upload accepts base64 content (≤5 MB).
-
-    For larger files agents must use ``POST /api/v1/media/`` over REST —
-    multipart can't ride a JSON-RPC envelope cleanly.
-    """
     import base64
     import binascii
 
@@ -817,7 +747,7 @@ def _upload_media(args: dict, context: dict[str, Any]) -> dict:
     from apps.media_library.quotas import StorageQuotaExceededError
     from apps.media_library.services import create_asset as media_create_asset
 
-    _require_perm(context, "upload_media")
+    precheck_perm(args, context, "upload_media")
     if "filename" not in args:
         raise JsonRpcError(INVALID_PARAMS, "filename is required")
     if "content_base64" not in args:
@@ -841,20 +771,21 @@ def _upload_media(args: dict, context: dict[str, Any]) -> dict:
             ),
         )
 
+    scope = resolve_scope(args, context, require_explicit_if_multi=True)
+    require_perm(context, "upload_media", scope=scope)
+    workspace = scope.workspace
+
     content_type = args.get("content_type") or "application/octet-stream"
     uploaded = SimpleUploadedFile(name=filename, content=raw, content_type=content_type)
-
-    api_key = context["api_key"]
-    workspace = api_key.workspace
-    folder = _resolve_media_folder(workspace, args)
-    tags = _parse_media_tags(args)
+    folder = resolve_media_folder(workspace, args)
+    tags = parse_tags_list(args)
 
     try:
         asset = media_create_asset(
             organization=workspace.organization,
             workspace=workspace,
             uploaded_file=uploaded,
-            uploaded_by=api_key.issued_by if api_key.issued_by_id else None,
+            uploaded_by=actor_user(context),
             folder=folder,
             alt_text=args.get("alt_text", "") or "",
             title=args.get("title", "") or "",
@@ -871,27 +802,26 @@ def _upload_media(args: dict, context: dict[str, Any]) -> dict:
     from apps.media_library.tasks import process_media_asset
 
     process_media_asset(str(asset.id))
-
-    return _wrap_text(_serialize_media(asset))
+    return wrap_text(serialize_media(asset))
 
 
 register_tool(
     Tool(
         name="upload_media",
+        category="media",
+        title="Upload Media (Base64)",
         description=(
-            "Upload a small media file (≤1 MB raw / ~1.3 MB base64) via base64. "
-            "For anything larger use POST /api/v1/media/ over REST instead — multipart "
-            "can't ride a JSON-RPC envelope. Returns the same shape as the REST upload "
-            "response; processing_status starts at 'pending' until the background task "
-            "transitions it to 'completed'."
+            "Upload a small media file (<=1 MB raw / ~1.3 MB base64) via base64. "
+            "Multi-workspace keys must pass workspace_id or workspace_slug."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "filename": {"type": "string", "maxLength": 255},
                 "content_base64": {
                     "type": "string",
-                    "description": "Base64-encoded file content. Decoded size must be ≤5 MB.",
+                    "description": "Base64-encoded file content. Decoded size must be <=1 MB.",
                 },
                 "content_type": {"type": "string"},
                 "alt_text": {"type": "string", "maxLength": 2000},
@@ -903,25 +833,8 @@ register_tool(
             "additionalProperties": False,
         },
         handler=_upload_media,
+        required_permissions=("upload_media",),
     )
-)
-
-
-# ---------------------------------------------------------------------------
-# Tools: request_media_upload / finalize_media_upload (presigned direct-to-R2)
-# ---------------------------------------------------------------------------
-#
-# Large media (videos especially) can't ride a base64 JSON-RPC envelope, so the
-# base64 upload_media above caps at 1 MB. These two tools let an OAuth caller
-# upload large files entirely over MCP — no REST API key needed: request a
-# presigned POST, upload the bytes straight to object storage, then finalize so
-# the server validates the stored object and registers the asset. Because upload
-# and the later create_draft both ride the same OAuth connection, they resolve
-# the same workspace — the media is always found.
-
-_MCP_PRESIGN_LOCAL_MODE_MSG = (
-    "Presigned upload is not available on this deployment's storage. Use "
-    "upload_media (base64, ≤1 MB) or POST /api/v1/media/ (multipart) instead."
 )
 
 
@@ -930,20 +843,13 @@ def _request_media_upload(args: dict, context: dict[str, Any]) -> dict:
     from apps.media_library.storage import supports_presigned_post
     from apps.media_library.validators import ALL_ALLOWED_MIMES
 
-    _require_perm(context, "upload_media")
-    # Capability, not just "is it S3": R2 answers presigned POST with 501, and
-    # a URL the bucket will reject is worse than a clear refusal here.
+    precheck_perm(args, context, "upload_media")
     if not supports_presigned_post():
         raise JsonRpcError(INVALID_PARAMS, _MCP_PRESIGN_LOCAL_MODE_MSG)
 
     filename = args.get("filename")
     if not isinstance(filename, str) or not filename.strip():
         raise JsonRpcError(INVALID_PARAMS, "filename must be a non-empty string")
-    # media_type is constrained to the enum by the input schema. content_type is
-    # pinned into the presigned POST policy and becomes the stored object's
-    # Content-Type, so constrain it to the upload allowlist (or octet-stream):
-    # gives a clear up-front error instead of an opaque storage rejection, and
-    # stops a caller from pinning a renderable type (e.g. text/html).
     media_type = args["media_type"]
     content_type = args.get("content_type") or "application/octet-stream"
     if content_type != "application/octet-stream" and content_type not in ALL_ALLOWED_MIMES:
@@ -952,19 +858,21 @@ def _request_media_upload(args: dict, context: dict[str, Any]) -> dict:
             "content_type must be one of " + ", ".join(sorted(ALL_ALLOWED_MIMES)) + " (or omitted).",
         )
 
-    api_key = context["api_key"]
-    workspace = api_key.workspace
+    scope = resolve_scope(args, context, require_explicit_if_multi=True)
+    require_perm(context, "upload_media", scope=scope)
+    workspace = scope.workspace
     pending, presigned = create_pending_upload(
         organization=workspace.organization,
         workspace=workspace,
-        created_by=api_key.issued_by if api_key.issued_by_id else None,
+        created_by=actor_user(context),
         declared_filename=filename,
         content_type=content_type,
         requested_media_type=media_type,
     )
-    return _wrap_text(
+    return wrap_text(
         {
             "upload_id": str(pending.id),
+            "workspace_id": str(workspace.id),
             "method": presigned["method"],
             "url": presigned["url"],
             "fields": presigned["fields"],
@@ -990,35 +898,33 @@ def _finalize_media_upload(args: dict, context: dict[str, Any]) -> dict:
     from apps.media_library.storage import supports_presigned_post
     from apps.media_library.tasks import process_media_asset
 
-    _require_perm(context, "upload_media")
+    precheck_perm(args, context, "upload_media")
     if not supports_presigned_post():
         raise JsonRpcError(INVALID_PARAMS, _MCP_PRESIGN_LOCAL_MODE_MSG)
 
-    upload_id = _parse_uuid(args.get("upload_id"), "upload_id")
-    api_key = context["api_key"]
-    workspace = api_key.workspace
+    upload_id = parse_uuid(args.get("upload_id"), "upload_id")
+    candidates = resolve_candidates(args, context)
+    ws_ids = [s.workspace.id for s in candidates]
 
-    # Validate caller args up front — no lock, no remote I/O.
-    folder = _resolve_media_folder(workspace, args)
-    tags = _parse_media_tags(args)
+    pending = PendingUpload.objects.filter(id=upload_id, workspace_id__in=ws_ids).first()
+    if pending is None:
+        raise JsonRpcError(INVALID_PARAMS, "Upload not found")
 
-    # Tenant-scoped fetch (no lock) for the fast replay path and to read the key.
-    try:
-        pending = PendingUpload.objects.get(id=upload_id, workspace_id=workspace.id)
-    except PendingUpload.DoesNotExist as exc:
-        raise JsonRpcError(INVALID_PARAMS, "Upload not found") from exc
+    scope = next(s for s in candidates if s.workspace.id == pending.workspace_id)
+    activate_scope(context, scope)
+    require_perm(context, "upload_media", scope=scope)
+    workspace = scope.workspace
+
+    folder = resolve_media_folder(workspace, args)
+    tags = parse_tags_list(args)
 
     if pending.finalized_at:
-        # Idempotent replay — return the existing asset, never mint a second.
         if pending.media_asset_id is None:
-            # Finalized earlier but the asset was since deleted; don't re-create.
             raise JsonRpcError(INVALID_PARAMS, "This upload was already finalized; its media asset no longer exists.")
         asset = pending.media_asset
     else:
         if pending.expires_at < timezone.now():
             raise JsonRpcError(INVALID_PARAMS, "This upload request has expired; request a new one.")
-        # Inspect the stored object (HEAD + range-GET) OUTSIDE the row lock so the
-        # lock never spans remote round-trips.
         try:
             inspected = inspect_uploaded_object(pending)
         except FileNotFoundError as exc:
@@ -1031,8 +937,6 @@ def _finalize_media_upload(args: dict, context: dict[str, Any]) -> dict:
         except ValidationError as exc:
             raise JsonRpcError(INVALID_PARAMS, "; ".join(getattr(exc, "messages", [str(exc)]))) from exc
 
-        # Create + mark finalized under a short row lock, re-checking idempotency
-        # so a finalize that won the race while we inspected still wins.
         with transaction.atomic():
             locked = PendingUpload.objects.select_for_update().get(id=upload_id, workspace_id=workspace.id)
             if locked.finalized_at and locked.media_asset_id:
@@ -1041,7 +945,7 @@ def _finalize_media_upload(args: dict, context: dict[str, Any]) -> dict:
                 asset = register_uploaded_asset(
                     pending=locked,
                     inspected=inspected,
-                    uploaded_by=api_key.issued_by if api_key.issued_by_id else None,
+                    uploaded_by=actor_user(context),
                     folder=folder,
                     alt_text=args.get("alt_text", "") or "",
                     title=args.get("title", "") or "",
@@ -1051,31 +955,25 @@ def _finalize_media_upload(args: dict, context: dict[str, Any]) -> dict:
                 locked.media_asset = asset
                 locked.save(update_fields=["finalized_at", "media_asset"])
 
-    # ``asset`` is non-None in both branches above (the replay branch is guarded
-    # by ``media_asset_id``); assert it so mypy narrows the nullable FK.
     assert asset is not None
-
-    # Ensure processing is queued — for a fresh asset, or to self-heal a replay
-    # whose original enqueue was lost (asset still stuck at 'pending').
     if asset.processing_status == MediaAsset.ProcessingStatus.PENDING:
         process_media_asset(str(asset.id))
-    return _wrap_text(_serialize_media(asset))
+    return wrap_text(serialize_media(asset))
 
 
 register_tool(
     Tool(
         name="request_media_upload",
+        category="media",
+        title="Request Presigned Upload",
         description=(
-            "Step 1 of uploading large media (video, or any file >1 MB) over MCP — no REST "
-            "API key required. Returns a short-lived presigned POST: 'url' plus 'fields' to "
-            "upload the bytes directly to storage (multipart/form-data: send every 'fields' "
-            "entry, then a 'file' field with the body), and an 'upload_id'. After the upload "
-            "succeeds, call finalize_media_upload with the upload_id. For files ≤1 MB you can "
-            "use upload_media (base64) instead. Requires the upload_media permission."
+            "Step 1 of uploading large media (>1 MB) over MCP: returns a short-lived presigned POST. "
+            "Multi-workspace keys must pass workspace_id or workspace_slug."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "filename": {"type": "string", "maxLength": 255},
                 "media_type": {
                     "type": "string",
@@ -1088,6 +986,7 @@ register_tool(
             "additionalProperties": False,
         },
         handler=_request_media_upload,
+        required_permissions=("upload_media",),
     )
 )
 
@@ -1095,16 +994,16 @@ register_tool(
 register_tool(
     Tool(
         name="finalize_media_upload",
+        category="media",
+        title="Finalize Presigned Upload",
         description=(
-            "Step 2 of a presigned upload: call with the 'upload_id' from request_media_upload "
-            "once the bytes are uploaded. The server validates the stored object (size, real "
-            "MIME by magic bytes, storage quota) and registers the media asset. Returns the same "
-            "shape as get_media; processing_status starts at 'pending'. Safe to retry — a second "
-            "call with the same upload_id returns the same asset. Requires the upload_media permission."
+            "Step 2 of a presigned upload: validates the stored object (MIME magic bytes, storage quota) "
+            "and registers the MediaAsset. Idempotent on retry."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "upload_id": {"type": "string", "format": "uuid"},
                 "alt_text": {"type": "string", "maxLength": 2000},
                 "title": {"type": "string", "maxLength": 255},
@@ -1115,67 +1014,54 @@ register_tool(
             "additionalProperties": False,
         },
         handler=_finalize_media_upload,
+        idempotent=True,
+        required_permissions=("upload_media",),
     )
 )
 
 
 # ---------------------------------------------------------------------------
-# Tool: get_account_analytics
+# Tools: get_account_analytics & get_post_analytics
 # ---------------------------------------------------------------------------
 
 
 def _get_account_analytics(args: dict, context: dict[str, Any]) -> dict:
-    """Per-channel KPI summary over a rolling window.
-
-    Body is byte-equal to ``GET /api/v1/analytics/accounts/{account_id}``
-    because we reuse the same builder; ``test_rest_parity`` enforces
-    that.
-    """
-    _require_perm(context, "view_analytics")
+    precheck_perm(args, context, "view_analytics")
     if "account_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "account_id is required")
     days_raw = args.get("days", 30)
-    # Match the REST surface's ``Query(ge=7, le=90)`` constraint so an
-    # agent can't pick a wider window via MCP than via REST.
     if not isinstance(days_raw, int) or isinstance(days_raw, bool) or days_raw < 7 or days_raw > 90:
         raise JsonRpcError(INVALID_PARAMS, "days must be an integer between 7 and 90")
-    api_key = context["api_key"]
-    sa = _resolve_allowed_account(api_key, args["account_id"])
-    return _wrap_text(build_account_analytics(sa, days_raw).model_dump(mode="json"))
+    sa, scope = resolve_allowed_account(args, context, args["account_id"])
+    require_perm(context, "view_analytics", scope=scope)
+    return wrap_text(build_account_analytics(sa, days_raw).model_dump(mode="json"))
 
 
 register_tool(
     Tool(
         name="get_account_analytics",
+        category="analytics",
+        title="Get Account Analytics",
         description=(
-            "Read a channel's analytics summary over a rolling window: hero KPI metrics "
-            "(views/likes/reach/etc.), an engagement-rate card when the platform supports it, "
-            "and follower growth. Each metric is returned as ``{value, delta, series, kind}`` "
-            "where ``delta`` is the percent change vs. the prior equal-length window and "
-            "``series`` is the daily sparkline. Metrics with ``calculated_by_brightbean: true`` (the "
-            "engagement rate, daily averages, estimates) and every ``delta`` are calculated by the platform, "
-            "not reported by the platform; say so when showing them to a user. Includes ``captured_at`` and ``next_sync_eta`` "
-            "YouTube uses native period reports, separate raw count cards, ``engagement: null``, Pacific reporting-period metadata "
-            "and ``comparison_available``. Missing numeric metrics are omitted and daily gaps remain null. "
-            "Disclosure alone does not permit additional derived YouTube analytics. "
-            "so an agent can pick a sensible poll delay. Platforms without an analytics surface "
-            "(LinkedIn Personal, Bluesky, Mastodon) return ``analytics_available: false`` with "
-            "``unavailable_reason``. Requires the view_analytics permission."
+            "Read a channel's analytics summary over a rolling window (7-90 days): KPI metrics, "
+            "engagement rate where supported, daily sparklines, and follower growth. "
+            "Requires the view_analytics permission."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "account_id": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "SocialAccount ID. Must be in this API key's allowlist.",
+                    "description": "SocialAccount ID. Must be in this credential's allowlist.",
                 },
                 "days": {
                     "type": "integer",
                     "minimum": 7,
                     "maximum": 90,
                     "default": 30,
-                    "description": "Rolling window size in days. 7, 30, and 90 are the typical values.",
+                    "description": "Rolling window size in days (7-90).",
                 },
             },
             "required": ["account_id"],
@@ -1183,51 +1069,38 @@ register_tool(
         },
         handler=_get_account_analytics,
         read_only=True,
+        idempotent=True,
+        required_permissions=("view_analytics",),
     )
 )
 
 
-# ---------------------------------------------------------------------------
-# Tool: get_post_analytics
-# ---------------------------------------------------------------------------
-
-
 def _get_post_analytics(args: dict, context: dict[str, Any]) -> dict:
-    """Per-post analytics with one envelope per PlatformPost child.
-
-    Designed for the polling loop after ``schedule_post`` /
-    ``create_draft``: pass the same ``post_id`` you got back from
-    creation and iterate until ``next_sync_eta`` recommends the next
-    poll. Drafts and scheduled posts return a valid envelope with empty
-    ``metric_tiles`` so the loop has a stable shape from day zero.
-    """
-    _require_perm(context, "view_analytics")
+    precheck_perm(args, context, "view_analytics")
     if "post_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "post_id is required")
-    api_key = context["api_key"]
-    post = _get_post_for_key(api_key, args["post_id"])
-    return _wrap_text(build_post_analytics(post).model_dump(mode="json"))
+    post, scope = get_post_for_context(args, context, args["post_id"])
+    require_perm(context, "view_analytics", scope=scope)
+    return wrap_text(build_post_analytics(post).model_dump(mode="json"))
 
 
 register_tool(
     Tool(
         name="get_post_analytics",
+        category="analytics",
+        title="Get Post Analytics",
         description=(
-            "Read a post's analytics, broken down per platform. For each PlatformPost child "
-            "returns the latest value and a since-publish daily sparkline for every metric the "
-            "platform reports, plus ``captured_at`` and ``next_sync_eta`` for polling. Drafts "
-            "and scheduled posts return an empty ``metric_tiles`` array (not an error), so this "
-            "tool is safe to call in a polling loop right after ``schedule_post``. Platforms "
-            "without analytics (LinkedIn Personal, Bluesky, Mastodon) carry "
-            "``analytics_available: false`` per child. Requires the view_analytics permission."
+            "Read a post's analytics broken down per platform, including latest metric values and "
+            "daily since-publish sparklines. Requires the view_analytics permission."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "post_id": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "Parent Post ID (the same one returned by create_draft / schedule_post).",
+                    "description": "Parent Post ID.",
                 },
             },
             "required": ["post_id"],
@@ -1235,69 +1108,14 @@ register_tool(
         },
         handler=_get_post_analytics,
         read_only=True,
+        idempotent=True,
+        required_permissions=("view_analytics",),
     )
 )
 
 
 # ---------------------------------------------------------------------------
-# Inbox: shared helpers
-# ---------------------------------------------------------------------------
-
-
-def _inbox_allowed_account_ids(api_key) -> list:
-    return [sa.id for sa in api_key.social_accounts.all()]
-
-
-def _visible_inbox_qs(api_key):
-    """InboxMessages this key may see: in its workspace, on an allowlisted account.
-
-    Fails closed on an empty allowlist rather than relying on ``__in=[]`` folding.
-    """
-    allowed = _inbox_allowed_account_ids(api_key)
-    if not allowed:
-        return InboxMessage.objects.none()
-    return InboxMessage.objects.filter(
-        workspace_id=api_key.workspace_id,
-        social_account_id__in=allowed,
-    ).select_related("social_account")
-
-
-def _get_inbox_message_for_key(api_key, message_id_str: str) -> InboxMessage:
-    message_id = _parse_uuid(message_id_str, "message_id")
-    try:
-        return _visible_inbox_qs(api_key).prefetch_related("replies__author").get(id=message_id)
-    except InboxMessage.DoesNotExist as exc:
-        raise JsonRpcError(INVALID_PARAMS, "Inbox message not found") from exc
-
-
-def _get_inbox_reply_for_key(api_key, reply_id_str: str) -> InboxReply:
-    reply_id = _parse_uuid(reply_id_str, "reply_id")
-    allowed = _inbox_allowed_account_ids(api_key)
-    try:
-        reply = InboxReply.objects.select_related("inbox_message", "inbox_message__social_account", "author").get(
-            id=reply_id, inbox_message__workspace_id=api_key.workspace_id
-        )
-    except InboxReply.DoesNotExist as exc:
-        raise JsonRpcError(INVALID_PARAMS, "Reply not found") from exc
-    if reply.inbox_message.social_account_id not in allowed:
-        raise JsonRpcError(INVALID_PARAMS, "Reply not found")
-    return reply
-
-
-def _serialize_inbox_message(message: InboxMessage) -> dict:
-    from apps.api.schemas import InboxMessageResponse
-
-    return InboxMessageResponse.from_message(message, include_replies=True).model_dump(mode="json")
-
-
-def _serialize_inbox_reply(reply: InboxReply) -> dict:
-    from apps.api.schemas import InboxReplyResponse
-
-    return InboxReplyResponse.from_reply(reply).model_dump(mode="json")
-
-
-# ---------------------------------------------------------------------------
-# Tool: list_inbox_messages
+# Inbox tools
 # ---------------------------------------------------------------------------
 
 
@@ -1306,8 +1124,7 @@ _MCP_INBOX_LIMIT_MAX = 100
 
 
 def _list_inbox_messages(args: dict, context: dict[str, Any]) -> dict:
-    _require_perm(context, "use_inbox")
-    api_key = context["api_key"]
+    scopes = filter_scopes_by_perm(args, context, "use_inbox")
 
     status = args.get("status")
     if status is not None and status not in InboxMessage.Status.values:
@@ -1316,36 +1133,24 @@ def _list_inbox_messages(args: dict, context: dict[str, Any]) -> dict:
     if message_type is not None and message_type not in InboxMessage.MessageType.values:
         raise JsonRpcError(INVALID_PARAMS, f"message_type must be one of {', '.join(InboxMessage.MessageType.values)}")
 
-    raw_limit = args.get("limit")
-    try:
-        limit = _MCP_INBOX_LIMIT_DEFAULT if raw_limit is None else int(raw_limit)
-    except (TypeError, ValueError) as exc:
-        raise JsonRpcError(INVALID_PARAMS, f"limit must be an integer between 1 and {_MCP_INBOX_LIMIT_MAX}") from exc
-    if limit < 1 or limit > _MCP_INBOX_LIMIT_MAX:
-        raise JsonRpcError(INVALID_PARAMS, f"limit must be between 1 and {_MCP_INBOX_LIMIT_MAX}")
+    limit, offset = parse_pagination(args, default_limit=_MCP_INBOX_LIMIT_DEFAULT, max_limit=_MCP_INBOX_LIMIT_MAX)
 
-    try:
-        offset = decode_offset_cursor(args.get("cursor"))
-    except ValueError as exc:
-        raise JsonRpcError(INVALID_PARAMS, "cursor is not a valid pagination cursor") from exc
-
-    qs = _visible_inbox_qs(api_key).prefetch_related("replies__author")
+    qs = _visible_inbox_qs_for_scopes(scopes).prefetch_related("replies__author")
     if status:
         qs = qs.filter(status=status)
     if message_type:
         qs = qs.filter(message_type=message_type)
     sa_id = args.get("social_account_id")
     if sa_id is not None:
-        sa_uuid = _parse_uuid(sa_id, "social_account_id")
-        if sa_uuid not in set(_inbox_allowed_account_ids(api_key)):
-            raise JsonRpcError(INVALID_PARAMS, "social_account_id is not in this API key's allowlist")
-        qs = qs.filter(social_account_id=sa_uuid)
+        sa, scope = resolve_allowed_account(args, context, sa_id)
+        require_perm(context, "use_inbox", scope=scope)
+        qs = qs.filter(social_account_id=sa.id)
     qs = qs.order_by("-received_at", "id")
 
     rows = list(qs[offset : offset + limit + 1])
     has_more = len(rows) > limit
     rows = rows[:limit]
-    return _wrap_text(
+    return wrap_text(
         {
             "messages": [_serialize_inbox_message(m) for m in rows],
             "limit": limit,
@@ -1357,17 +1162,16 @@ def _list_inbox_messages(args: dict, context: dict[str, Any]) -> dict:
 register_tool(
     Tool(
         name="list_inbox_messages",
+        category="inbox",
+        title="List Inbox Messages",
         description=(
-            "List inbound inbox items (comments, mentions, DMs, reviews) for the accounts this "
-            "API key is allowed to act on, newest first. Each item carries its reply thread "
-            "(including any draft replies). Optional `status` (unread/open/resolved/archived), "
-            "`message_type` (comment/mention/dm/review) and `social_account_id` filters, plus "
-            "`limit` (default 50, max 100). When more remain, `next_cursor` is non-null — pass it "
-            "back as `cursor`. Requires the use_inbox permission."
+            "List inbound inbox items (comments, mentions, DMs, reviews) across permitted workspaces and "
+            "accounts, newest first. Requires the use_inbox permission."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "status": {"type": "string", "enum": list(InboxMessage.Status.values)},
                 "message_type": {"type": "string", "enum": list(InboxMessage.MessageType.values)},
                 "social_account_id": {"type": "string", "format": "uuid"},
@@ -1383,78 +1187,79 @@ register_tool(
         },
         handler=_list_inbox_messages,
         read_only=True,
+        idempotent=True,
+        required_permissions=("use_inbox",),
     )
 )
 
 
-# ---------------------------------------------------------------------------
-# Tool: get_inbox_message
-# ---------------------------------------------------------------------------
-
-
 def _get_inbox_message(args: dict, context: dict[str, Any]) -> dict:
-    _require_perm(context, "use_inbox")
+    precheck_perm(args, context, "use_inbox")
     if "message_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "message_id is required")
-    message = _get_inbox_message_for_key(context["api_key"], args["message_id"])
-    return _wrap_text(_serialize_inbox_message(message))
+    message = _get_inbox_message_for_key(context["api_key"], args["message_id"], args=args, context=context)
+    require_perm(context, "use_inbox")
+    return wrap_text(_serialize_inbox_message(message))
 
 
 register_tool(
     Tool(
         name="get_inbox_message",
+        category="inbox",
+        title="Get Inbox Message",
         description=(
-            "Retrieve one inbox message by ID, including its full reply thread and any draft "
-            "replies. Returns 'Inbox message not found' for IDs outside this key's workspace or "
-            "account allowlist (same as a truly nonexistent ID). Requires the use_inbox permission."
+            "Retrieve one inbox message by ID, including its full reply thread and draft replies. "
+            "Requires the use_inbox permission."
         ),
         input_schema={
             "type": "object",
-            "properties": {"message_id": {"type": "string", "format": "uuid"}},
+            "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
+                "message_id": {"type": "string", "format": "uuid"},
+            },
             "required": ["message_id"],
             "additionalProperties": False,
         },
         handler=_get_inbox_message,
         read_only=True,
+        idempotent=True,
+        required_permissions=("use_inbox",),
     )
 )
 
 
-# ---------------------------------------------------------------------------
-# Tool: create_reply_draft
-# ---------------------------------------------------------------------------
-
-
 def _create_reply_draft(args: dict, context: dict[str, Any]) -> dict:
-    _require_perm(context, "use_inbox")
-    api_key = context["api_key"]
+    precheck_perm(args, context, "use_inbox")
     if "message_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "message_id is required")
     if not args.get("body"):
         raise JsonRpcError(INVALID_PARAMS, "body is required")
-    message = _get_inbox_message_for_key(api_key, args["message_id"])
+    message = _get_inbox_message_for_key(context["api_key"], args["message_id"], args=args, context=context)
+    require_perm(context, "use_inbox")
     try:
         reply = create_reply_draft(
             message=message,
             body=args["body"],
-            author=api_key.issued_by if api_key.issued_by_id else None,
+            author=actor_user(context),
         )
     except ValueError as exc:
         raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
-    return _wrap_text(_serialize_inbox_reply(reply))
+    return wrap_text(_serialize_inbox_reply(reply))
 
 
 register_tool(
     Tool(
         name="create_reply_draft",
+        category="inbox",
+        title="Create Reply Draft",
         description=(
-            "Draft a reply to an inbox message. The draft is saved but NOT sent to the platform; "
-            "a human can review it in the inbox, or call send_reply to deliver it. Requires the "
-            "use_inbox permission (drafting is not sending)."
+            "Draft a reply to an inbox message without sending it. Humans can review it in the inbox or "
+            "send later via send_reply. Requires the use_inbox permission."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "message_id": {"type": "string", "format": "uuid"},
                 "body": {"type": "string", "minLength": 1, "maxLength": 10000},
             },
@@ -1462,39 +1267,36 @@ register_tool(
             "additionalProperties": False,
         },
         handler=_create_reply_draft,
+        required_permissions=("use_inbox",),
     )
 )
 
 
-# ---------------------------------------------------------------------------
-# Tool: update_reply_draft
-# ---------------------------------------------------------------------------
-
-
 def _update_reply_draft(args: dict, context: dict[str, Any]) -> dict:
-    _require_perm(context, "use_inbox")
+    precheck_perm(args, context, "use_inbox")
     if "reply_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "reply_id is required")
     if not args.get("body"):
         raise JsonRpcError(INVALID_PARAMS, "body is required")
-    reply = _get_inbox_reply_for_key(context["api_key"], args["reply_id"])
+    reply = _get_inbox_reply_for_key(context["api_key"], args["reply_id"], args=args, context=context)
+    require_perm(context, "use_inbox")
     try:
         update_reply_draft(reply, body=args["body"])
     except (ReplyStateError, ValueError) as exc:
         raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
-    return _wrap_text(_serialize_inbox_reply(reply))
+    return wrap_text(_serialize_inbox_reply(reply))
 
 
 register_tool(
     Tool(
         name="update_reply_draft",
-        description=(
-            "Replace the body of an existing draft (or failed) reply. Sent replies cannot be "
-            "edited. Requires the use_inbox permission."
-        ),
+        category="inbox",
+        title="Update Reply Draft",
+        description="Replace the body of an existing draft (or failed) reply. Requires use_inbox.",
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "reply_id": {"type": "string", "format": "uuid"},
                 "body": {"type": "string", "minLength": 1, "maxLength": 10000},
             },
@@ -1502,69 +1304,66 @@ register_tool(
             "additionalProperties": False,
         },
         handler=_update_reply_draft,
+        idempotent=True,
+        required_permissions=("use_inbox",),
     )
 )
 
 
-# ---------------------------------------------------------------------------
-# Tool: discard_reply_draft
-# ---------------------------------------------------------------------------
-
-
 def _discard_reply_draft(args: dict, context: dict[str, Any]) -> dict:
-    _require_perm(context, "use_inbox")
+    precheck_perm(args, context, "use_inbox")
     if "reply_id" not in args:
         raise JsonRpcError(INVALID_PARAMS, "reply_id is required")
-    reply = _get_inbox_reply_for_key(context["api_key"], args["reply_id"])
+    reply = _get_inbox_reply_for_key(context["api_key"], args["reply_id"], args=args, context=context)
+    require_perm(context, "use_inbox")
     reply_id = str(reply.id)
     try:
         discard_reply_draft(reply)
     except ReplyStateError as exc:
         raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
-    return _wrap_text({"discarded": True, "reply_id": reply_id})
+    return wrap_text({"discarded": True, "reply_id": reply_id})
 
 
 register_tool(
     Tool(
         name="discard_reply_draft",
-        description=(
-            "Delete a draft (or failed) reply. Sent replies are permanent and cannot be "
-            "discarded. Requires the use_inbox permission."
-        ),
+        category="inbox",
+        title="Discard Reply Draft",
+        description="Delete a draft (or failed) reply. Sent replies are permanent. Requires use_inbox.",
         input_schema={
             "type": "object",
-            "properties": {"reply_id": {"type": "string", "format": "uuid"}},
+            "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
+                "reply_id": {"type": "string", "format": "uuid"},
+            },
             "required": ["reply_id"],
             "additionalProperties": False,
         },
         handler=_discard_reply_draft,
+        destructive=True,
+        required_permissions=("use_inbox",),
     )
 )
 
 
-# ---------------------------------------------------------------------------
-# Tool: send_reply
-# ---------------------------------------------------------------------------
-
-
 def _send_reply(args: dict, context: dict[str, Any]) -> dict:
-    # Sending pushes text to the real platform on the workspace's behalf,
-    # so it needs the stronger inbox permission — same split as the web UI.
-    _require_perm(context, "reply_from_inbox")
+    precheck_perm(args, context, "reply_from_inbox")
     api_key = context["api_key"]
-    actor = api_key.issued_by if api_key.issued_by_id else None
+    actor = actor_user(context)
 
     if "reply_id" in args and ("message_id" in args or "body" in args):
         raise JsonRpcError(INVALID_PARAMS, "reply_id cannot be combined with message_id or body")
     if "reply_id" in args:
-        reply = _get_inbox_reply_for_key(api_key, args["reply_id"])
+        reply = _get_inbox_reply_for_key(api_key, args["reply_id"], args=args, context=context)
+        require_perm(context, "reply_from_inbox")
     else:
         if "message_id" not in args or not args.get("body"):
             raise JsonRpcError(
                 INVALID_PARAMS,
                 "Provide either reply_id (to send an existing draft) or message_id + body",
             )
-        message = _get_inbox_message_for_key(api_key, args["message_id"])
+        message = _get_inbox_message_for_key(api_key, args["message_id"], args=args, context=context)
+        require_perm(context, "reply_from_inbox")
         try:
             reply = create_reply_draft(message=message, body=args["body"], author=actor)
         except ValueError as exc:
@@ -1574,24 +1373,25 @@ def _send_reply(args: dict, context: dict[str, Any]) -> dict:
         send_reply_now(reply, actor=actor)
     except ReplyStateError as exc:
         raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
-    except Exception as exc:  # platform refused it — reply is left in "failed"
+    except Exception as exc:
         raise JsonRpcError(INVALID_PARAMS, f"Reply not sent: {reply.send_error or 'Please try again later.'}") from exc
 
-    return _wrap_text(_serialize_inbox_reply(reply))
+    return wrap_text(_serialize_inbox_reply(reply))
 
 
 register_tool(
     Tool(
         name="send_reply",
+        category="inbox",
+        title="Send Inbox Reply",
         description=(
-            "Deliver a reply to an inbox message's platform. Either pass `reply_id` to send an "
-            "existing draft, or `message_id` + `body` to create and send in one step. On a "
-            "platform refusal the reply is kept in `failed` state (retry with the same reply_id) "
-            "and an error is returned. Requires the reply_from_inbox permission."
+            "Deliver a reply to an inbox message's platform. Pass `reply_id` to send an existing draft, "
+            "or `message_id` + `body` to create and send in one step. Requires reply_from_inbox."
         ),
         input_schema={
             "type": "object",
             "properties": {
+                **WORKSPACE_TARGET_PROPERTIES,
                 "reply_id": {
                     "type": "string",
                     "format": "uuid",
@@ -1614,5 +1414,11 @@ register_tool(
             "additionalProperties": False,
         },
         handler=_send_reply,
+        open_world=True,
+        required_permissions=("reply_from_inbox",),
     )
 )
+
+
+# Register domain tool packs at import time.
+from apps.mcp import handlers_boards, handlers_composer, handlers_ops, handlers_workspaces  # noqa: E402, F401

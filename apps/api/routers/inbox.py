@@ -37,6 +37,7 @@ from apps.api.schemas import (
     InboxReplyResponse,
     UpdateReplyRequest,
 )
+from apps.api.scoping import require_rest_workspace
 from apps.inbox.models import InboxMessage, InboxReply
 from apps.inbox.services import (
     ReplyStateError,
@@ -64,14 +65,19 @@ def _require_perm(request: HttpRequest, key: str) -> None:
 
 
 def _allowlisted_account_ids(request: HttpRequest) -> set[uuid.UUID]:
-    return {sa.id for sa in request.api_key.social_accounts.all()}  # type: ignore[attr-defined]
+    workspace = require_rest_workspace(request)
+    return {sa.id for sa in request.api_key.social_accounts.all() if sa.workspace_id == workspace.id}  # type: ignore[attr-defined]
 
 
 def _visible_messages_qs(request: HttpRequest) -> QuerySet[InboxMessage]:
     """Messages in the key's workspace whose account is in the allowlist."""
+    workspace = require_rest_workspace(request)
+    allowed = _allowlisted_account_ids(request)
+    if not allowed:
+        return InboxMessage.objects.none()
     return InboxMessage.objects.filter(
-        workspace_id=request.api_key.workspace_id,  # type: ignore[attr-defined]
-        social_account_id__in=_allowlisted_account_ids(request),
+        workspace_id=workspace.id,
+        social_account_id__in=allowed,
     ).select_related("social_account")
 
 
@@ -80,10 +86,11 @@ def _get_message(request: HttpRequest, message_id: uuid.UUID) -> InboxMessage:
 
 
 def _get_reply(request: HttpRequest, reply_id: uuid.UUID) -> InboxReply:
+    workspace = require_rest_workspace(request)
     reply = get_object_or_404(
         InboxReply.objects.select_related("inbox_message", "inbox_message__social_account", "author"),
         id=reply_id,
-        inbox_message__workspace_id=request.api_key.workspace_id,  # type: ignore[attr-defined]
+        inbox_message__workspace_id=workspace.id,
     )
     if reply.inbox_message.social_account_id not in _allowlisted_account_ids(request):
         raise Http404()

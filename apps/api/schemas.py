@@ -47,6 +47,7 @@ def _serialize_utc_z(value: dt.datetime | None) -> str | None:
 
 class AccountSummary(Schema):
     id: uuid.UUID
+    workspace_id: uuid.UUID | None = None
     platform: str
     account_name: str
     account_handle: str = ""
@@ -97,6 +98,7 @@ class AccountSummary(Schema):
     def from_social_account(cls, sa) -> AccountSummary:
         return cls(
             id=sa.id,
+            workspace_id=sa.workspace_id,
             platform=sa.platform,
             account_name=sa.account_name,
             account_handle=getattr(sa, "account_handle", "") or "",
@@ -117,16 +119,40 @@ class StorageSummary(Schema):
     plan_slug: str = Field("", description="IntelligenceSubscription plan slug; empty if no active subscription.")
 
 
+class WorkspaceScopeSummary(Schema):
+    id: uuid.UUID
+    slug: str
+    name: str
+    description: str = ""
+    timezone: str = "UTC"
+    primary_color: str = ""
+    secondary_color: str = ""
+    approval_workflow_mode: str = "none"
+    role: str = ""
+    permissions: list[str] = Field(default_factory=list)
+    allowlisted_account_count: int = 0
+    is_default: bool = False
+
+
+class WorkspacesListResponse(Schema):
+    scope_mode: str
+    account_scope: str
+    workspaces: list[WorkspaceScopeSummary]
+
+
 class MeResponse(Schema):
     """Echoes everything the key is scoped to so an agent can self-introspect."""
 
     api_key_id: uuid.UUID
-    workspace_id: uuid.UUID
-    workspace_name: str
+    workspace_id: uuid.UUID | None = None
+    workspace_name: str | None = None
     organization_id: uuid.UUID
+    scope_mode: str = "single_workspace"
+    account_scope: str = "allowlist"
     permissions: list[str]
     storage: StorageSummary
     allowlisted_accounts: list[AccountSummary]
+    accessible_workspaces: list[WorkspaceScopeSummary] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

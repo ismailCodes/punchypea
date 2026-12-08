@@ -25,6 +25,7 @@ from apps.api.routers.inbox import router as inbox_router
 from apps.api.routers.me import router as me_router
 from apps.api.routers.media import router as media_router
 from apps.api.routers.posts import router as posts_router
+from apps.api.routers.workspaces import router as workspaces_router
 from apps.mcp.transport import router as mcp_router
 
 
@@ -94,6 +95,7 @@ api = NinjaAPI(
 )
 
 api.add_router("/me", me_router)
+api.add_router("/workspaces", workspaces_router)
 api.add_router("/accounts", accounts_router)
 api.add_router("/posts", posts_router)
 api.add_router("/media", media_router)

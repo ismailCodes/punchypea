@@ -21,6 +21,7 @@ from ninja import Router
 
 from apps.api.limits import enforce_http_rate_limits
 from apps.api.middleware import log_audit_entry
+from apps.mcp.prompts import get_prompt, list_prompts
 from apps.mcp.protocol import (
     INVALID_PARAMS,
     INVALID_REQUEST,
@@ -31,6 +32,11 @@ from apps.mcp.protocol import (
     JsonRpcError,
     dispatch,
     make_error,
+)
+from apps.mcp.resources import (
+    list_resource_templates,
+    list_resources_for_context,
+    read_resource_for_context,
 )
 from apps.mcp.tools import all_tools, get_tool
 
@@ -53,8 +59,10 @@ def _initialize(params: dict, context: dict[str, Any]) -> dict:
     return {
         "protocolVersion": MCP_PROTOCOL_VERSION,
         "capabilities": {
-            # Static tool catalog; we don't send listChanged notifications.
+            # Static catalogs; we don't send listChanged or resource subscribe notifications.
             "tools": {"listChanged": False},
+            "resources": {"subscribe": False, "listChanged": False},
+            "prompts": {"listChanged": False},
         },
         "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
     }
@@ -122,12 +130,37 @@ def _validate_tool_arguments(schema: dict, arguments: dict) -> None:
         raise _ToolValidationError(f"{location}: {exc.message}") from exc
 
 
+def _resources_list(params: dict, context: dict[str, Any]) -> dict:
+    return list_resources_for_context(context)
+
+
+def _resources_templates_list(params: dict, context: dict[str, Any]) -> dict:
+    return list_resource_templates()
+
+
+def _resources_read(params: dict, context: dict[str, Any]) -> dict:
+    return read_resource_for_context(params.get("uri"), context)
+
+
+def _prompts_list(params: dict, context: dict[str, Any]) -> dict:
+    return list_prompts()
+
+
+def _prompts_get(params: dict, context: dict[str, Any]) -> dict:
+    return get_prompt(params.get("name"), params.get("arguments"))
+
+
 METHODS = {
     "initialize": _initialize,
     "notifications/initialized": _initialized,
     "ping": _ping,
     "tools/list": _tools_list,
     "tools/call": _tools_call,
+    "resources/list": _resources_list,
+    "resources/templates/list": _resources_templates_list,
+    "resources/read": _resources_read,
+    "prompts/list": _prompts_list,
+    "prompts/get": _prompts_get,
 }
 
 
@@ -289,12 +322,7 @@ _SPEC_METHODS_WE_DONT_SERVE = frozenset(
         "notifications/cancelled",
         "notifications/progress",
         "notifications/roots/list_changed",
-        "prompts/get",
-        "prompts/list",
-        "resources/list",
-        "resources/read",
         "resources/subscribe",
-        "resources/templates/list",
         "resources/unsubscribe",
     }
 )

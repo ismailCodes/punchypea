@@ -23,4 +23,5 @@ urlpatterns = [
     # connected SocialAccounts + the permission catalog grantable to
     # the issuer in that workspace.
     path("_workspace-options/", views.workspace_options_partial, name="workspace_options"),
+    path("sandbox/", views.sandbox_execute, name="sandbox"),
 ]

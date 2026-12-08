@@ -86,6 +86,17 @@ def record_usage(request: HttpRequest, *, action: str, status_code: int) -> None
     table = connection.ops.quote_name(ApiKeyUsageHourly._meta.db_table)
     count = connection.ops.quote_name("count")
     actor = actor_for(api_key)
+    request_ws = getattr(request, "workspace", None)
+    ws_id = request_ws.id if request_ws is not None else getattr(api_key, "workspace_id", None)
+    if ws_id is None:
+        scopes = getattr(request, "accessible_scopes", None)
+        if not scopes:
+            from apps.api.scoping import get_accessible_scopes
+
+            scopes = get_accessible_scopes(api_key)
+        if scopes:
+            ws_id = scopes[0].workspace.id
+
     params = [
         actor,
         _db_value("hour_start", hour_start(now)),
@@ -94,7 +105,7 @@ def record_usage(request: HttpRequest, *, action: str, status_code: int) -> None
         _db_value("last_seen_at", now),
         _db_value("api_key", None if is_oauth else api_key.pk),
         _db_value("actor_user", getattr(api_key, "issued_by_id", None) if is_oauth else None),
-        _db_value("workspace", getattr(api_key, "workspace_id", None)),
+        _db_value("workspace", ws_id),
     ]
     try:
         with connection.cursor() as cursor:

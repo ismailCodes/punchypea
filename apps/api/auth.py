@@ -35,6 +35,7 @@ from django.http import HttpRequest
 from ninja.security import HttpBearer
 
 from apps.api.limits import is_failed_auth_ip_blocked, record_failed_auth
+from apps.api.scoping import ScopeError, get_accessible_scopes, resolve_workspace_scope
 from apps.api_keys.models import ApiKey
 from apps.api_keys.services import TOKEN_PREFIX, touch_last_used, verify_token
 
@@ -69,7 +70,7 @@ def _resolve_effective_permissions(api_key: ApiKey) -> dict[str, bool]:
     from apps.members.models import WorkspaceMembership
 
     granted = set(api_key.permissions or [])
-    if not granted or api_key.issued_by_id is None:
+    if not granted or api_key.issued_by_id is None or api_key.workspace_id is None:
         return {k: False for k in granted}
     try:
         membership = WorkspaceMembership.objects.select_related("custom_role").get(
@@ -153,21 +154,39 @@ class ApiKeyAuth(HttpBearer):
             record_failed_auth(request)
             return None
 
-        # Resolve effective permissions and attach the membership shim.
-        effective = _resolve_effective_permissions(api_key)
+        # Resolve live accessible scopes across single- or multi-workspace keys.
+        scopes = get_accessible_scopes(api_key)
+        if not scopes:
+            LOG.info("Bearer auth rejected: issuer has no active workspace memberships in key scope.")
+            record_failed_auth(request)
+            return None
+
         user = api_key.issued_by if api_key.issued_by_id is not None else AnonymousUser()
+        requested_ws = (request.GET.get("workspace_id") or request.headers.get("X-Workspace-Id") or "").strip()
+        selected_scope = None
+        scope_error: ScopeError | None = None
+
+        if requested_ws and not (request.path or "").rstrip("/").endswith("/api/v1/mcp"):
+            try:
+                selected_scope = resolve_workspace_scope(api_key, workspace_id=requested_ws, scopes=scopes)
+            except ScopeError as exc:
+                scope_error = exc
+        elif api_key.scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE or len(scopes) == 1:
+            selected_scope = scopes[0]
+        elif api_key.workspace_id is not None:
+            selected_scope = next((s for s in scopes if s.workspace.id == api_key.workspace_id), None)
+
         request.api_key = api_key  # type: ignore[attr-defined]
-        request.workspace = api_key.workspace  # type: ignore[attr-defined]
+        request.accessible_scopes = scopes  # type: ignore[attr-defined]
+        request.workspace_scope_error = scope_error  # type: ignore[attr-defined]
+        request.workspace = selected_scope.workspace if selected_scope is not None else None  # type: ignore[attr-defined]
         request.workspace_membership = VirtualMembership(  # type: ignore[attr-defined]
-            effective_permissions=effective,
-            workspace=api_key.workspace,
+            effective_permissions=selected_scope.effective_permissions if selected_scope is not None else {},
+            workspace=request.workspace,  # type: ignore[attr-defined]
             user=user,
         )
         # ``request.user`` lets downstream code (e.g. audit logging,
         # author attribution on Post) treat the issuer as the actor.
-        # ``user`` is ``User | AnonymousUser`` (never None — the
-        # ``api_key.issued_by_id is None`` branch above produced an
-        # AnonymousUser), but mypy can't narrow that across the ternary.
         request.user = user  # type: ignore[assignment]
 
         # Best-effort, debounced, single raw UPDATE; safe to run after
@@ -226,15 +245,14 @@ class _AllWorkspaceAccounts:
 class OAuthMcpActor:
     """ApiKey-shaped stand-in for an OAuth-authenticated MCP caller.
 
-    Exposes exactly the ``ApiKey`` attributes the MCP path touches — the
-    handlers' ``workspace`` / ``social_accounts`` / ``issued_by``, the
-    throttle's ``id`` / ``workspace_id`` / ``rate_override_*``, and the audit
-    log's ``is_oauth`` discriminator — without creating a DB row. The caller's
-    permissions are carried via the ``VirtualMembership`` attached separately
-    to the request, so no key-style permission intersection applies here.
+    Exposes the ``ApiKey`` attributes the MCP and throttling paths touch —
+    ``workspace`` / ``social_accounts`` / ``issued_by`` / ``organization_id`` /
+    ``scope_mode`` / ``rate_override_*`` — without creating a DB row.
     """
 
     is_oauth = True
+    scope_mode = ApiKey.ScopeMode.ALL_WORKSPACES
+    account_scope = ApiKey.AccountScope.ALLOWLIST
     # No per-key rate overrides — OAuth callers use the default tiers.
     rate_override_writes = None
     rate_override_reads = None
@@ -246,6 +264,8 @@ class OAuthMcpActor:
         self.issued_by_id = user.id
         self.workspace = membership.workspace
         self.workspace_id = membership.workspace_id
+        self.organization = membership.workspace.organization
+        self.organization_id = membership.workspace.organization_id
         # Namespaced id so the per-actor rate-limit cache key
         # (``apikey:<id>:w``) can't collide with a real ApiKey UUID.
         self.id = f"oauth:{user.id}"
@@ -356,6 +376,8 @@ class McpAuth(ApiKeyAuth):
             return None
 
         request.api_key = actor  # type: ignore[attr-defined]
+        request.accessible_scopes = get_accessible_scopes(actor)  # type: ignore[attr-defined]
+        request.workspace_scope_error = None  # type: ignore[attr-defined]
         request.workspace = actor.workspace  # type: ignore[attr-defined]
         request.workspace_membership = VirtualMembership(  # type: ignore[attr-defined]
             effective_permissions=actor.effective_permissions,

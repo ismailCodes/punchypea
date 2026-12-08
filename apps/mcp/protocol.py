@@ -1,21 +1,8 @@
 """JSON-RPC 2.0 / MCP protocol primitives.
 
-We implement just enough of the spec to serve the MCP tool surface over the
-Streamable HTTP transport. The bits we *don't* implement (and don't need for v1):
-
-* SSE streaming responses — every tool call is a single synchronous
-  JSON reply. We can upgrade individual handlers to streaming later
-  without changing the transport contract.
-* Server-initiated requests (GET endpoint) — no need until we add
-  sampling or progress notifications.
-* Sessions — our bearer token IS the session; clients carry it in the
-  ``Authorization`` header, so ``Mcp-Session-Id`` adds no value.
-* Resources, prompts, sampling — tools-only catalog for v1.
-
-The reason for rolling our own rather than depending on the official
-``mcp`` SDK: the SDK's HTTP transport assumes Starlette/ASGI, and this
-app is WSGI on Django + Ninja. Re-implementing the small JSON-RPC core
-keeps dependencies and abstractions to a minimum.
+We implement the Streamable HTTP MCP protocol (tools, resources, resource
+templates, and prompts) directly on Django + Ninja without Starlette/ASGI
+dependencies, keeping abstractions minimal and transport semantics uniform.
 """
 
 from __future__ import annotations
@@ -25,14 +12,11 @@ from typing import Any
 
 from config.brand import BRAND_MCP_SERVER_NAME
 
-#: Wire protocol revision we implement. The official MCP versions are
-#: date-stamped; the 2025-03-26 revision is what most current clients
-#: target. Server-side we accept any client revision and always reply
-#: with this one — newer clients gracefully degrade.
+#: Wire protocol revision we implement.
 MCP_PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_NAME = BRAND_MCP_SERVER_NAME
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "2.0.0"
 
 
 # ---------------------------------------------------------------------------

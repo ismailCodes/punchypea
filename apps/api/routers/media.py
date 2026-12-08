@@ -35,6 +35,7 @@ from apps.api.middleware import (
 )
 from apps.api.pagination import decode_offset_cursor, encode_offset_cursor
 from apps.api.schemas import MediaAssetListResponse, MediaAssetResponse
+from apps.api.scoping import require_rest_workspace
 from apps.media_library.models import MediaAsset
 from apps.media_library.services import create_asset
 
@@ -54,7 +55,7 @@ def _require_perm(request: HttpRequest, key: str) -> None:
 
 def _visible_assets_qs(request: HttpRequest):
     """Workspace-scoped assets plus org-shared (workspace_id IS NULL)."""
-    workspace = request.workspace  # type: ignore[attr-defined]  # set by ApiKeyAuth
+    workspace = require_rest_workspace(request)
     return MediaAsset.objects.for_workspace_with_shared(
         workspace_id=workspace.id,
         organization_id=workspace.organization_id,
@@ -98,6 +99,7 @@ def upload(
     arrays cleanly.
     """
     enforce_http_rate_limits(request, is_write=True)
+    workspace = require_rest_workspace(request)
     _require_perm(request, "upload_media")
 
     # Idempotency: hash the relevant params (NOT the file body — too
@@ -129,7 +131,6 @@ def upload(
             "An identical upload with this idempotency_key is still in flight; retry shortly.",
         )
 
-    workspace = request.workspace
     folder = None
     if folder_id is not None:
         from apps.media_library.models import MediaFolder

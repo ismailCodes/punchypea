@@ -1,24 +1,19 @@
-"""Org-level API key management views.
+"""Org-level MCP & AI Studio views (Multi-workspace API keys, Explorer & Read-Only Sandbox).
 
-Three responsibilities:
-
-1. **List** every ``ApiKey`` in the org with enough metadata that an
-   admin can decide which to revoke.
-2. **Issue** a new key via a two-step HTMX-driven modal: workspace
-   dropdown → (cascading) social-account multi-select + permission
-   checkboxes scoped to what the issuer can grant in that workspace.
-3. **Revoke** an existing key.
-
-Every mutation re-validates inputs server-side against the same
-``services.issue_api_key`` enforcement layer the Phase 1 service tests
-exercise — a tampered form post that names a foreign workspace, an
-out-of-org account, or an unbacked permission gets the same
-``ValueError`` an out-of-process caller would.
+Responsibilities:
+1. List and inspect all ``ApiKey`` credentials (single, selected, or all-workspaces).
+2. Issue and edit keys across one, selected, or all accessible workspaces — including
+   0-account ``workspace_only`` automation keys for Visual Canvas, Ideas, and Calendar.
+3. Surface OAuth 2.1 discovery endpoints, 1-click MCP client configs, an interactive
+   Tool/Resource/Prompt Explorer, and a CSRF-gated read-only MCP sandbox tester.
 """
 
 from __future__ import annotations
 
 import functools
+import json
+import time
+from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -28,13 +23,18 @@ from django.core.exceptions import (
 from django.core.exceptions import (
     ValidationError as DjangoValidationError,
 )
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.api_keys import services
 from apps.api_keys.models import ApiKey
+from apps.mcp.prompts import PROMPT_SPECS
+from apps.mcp.protocol import JsonRpcError
+from apps.mcp.resources import explorer_resource_catalog, read_resource_for_context
+from apps.mcp.tools import all_tools, get_tool
+from apps.mcp.transport import _ToolValidationError, _validate_tool_arguments
 from apps.members.models import (
     PERMISSION_KEYS,
     WorkspaceMembership,
@@ -43,15 +43,37 @@ from apps.members.models import (
 from apps.social_accounts.models import SocialAccount
 from apps.workspaces.models import Workspace
 
-# Permission keys defined in the registry but intentionally hidden from
-# API-key issuance until the feature they gate ships. Stored API keys may
-# still carry these strings; they just don't appear in the picker.
-#
-# ``view_analytics`` has now shipped (the ``/api/v1/analytics/*`` REST
-# routes and the ``get_*_analytics`` MCP tools gate on it), so it's
-# grantable again — the set is empty until the next pre-ship permission
-# lands.
 _HIDDEN_FROM_ISSUANCE: set[str] = set()
+
+
+class _QuerySetListShim:
+    """Minimal list wrapper offering ``.all()`` for ``_SandboxActor.social_accounts``."""
+
+    def __init__(self, items: list):
+        self._items = items
+
+    def all(self):
+        return self._items
+
+
+class _SandboxActor:
+    """Ephemeral, read-only actor wrapper scoped strictly to the caller's live org memberships."""
+
+    is_oauth = False
+    scope_mode = ApiKey.ScopeMode.ALL_WORKSPACES
+    account_scope = ApiKey.AccountScope.ALLOWLIST
+
+    def __init__(self, *, user, organization, memberships: list[WorkspaceMembership], accounts: list[SocialAccount]):
+        self.id = f"sandbox:{organization.id}:{user.id}"
+        self.issued_by = user
+        self.issued_by_id = user.id
+        self.organization = organization
+        self.organization_id = organization.id
+        self.workspace = memberships[0].workspace if memberships else None
+        self.workspace_id = memberships[0].workspace_id if memberships else None
+        self.permissions = list(PERMISSION_KEYS)
+        self.social_accounts = _QuerySetListShim(accounts)
+
 
 # ---------------------------------------------------------------------------
 # Authorization decorator
@@ -59,15 +81,7 @@ _HIDDEN_FROM_ISSUANCE: set[str] = set()
 
 
 def _require_manage_api_keys(view_func):
-    """Gate a view on the org-level ``manage_api_keys`` permission.
-
-    Reuses ``request.org_membership`` populated by the existing
-    ``apps.members.middleware.RBACMiddleware``, so the URL doesn't have
-    to carry an ``org_id`` and the sidebar link can be a plain
-    ``{% url 'api_keys:list' %}``. Members lacking the permission get a
-    403; users with no org membership at all get the same 403 (so the
-    page never accidentally leaks that the URL exists).
-    """
+    """Gate a view on the org-level ``manage_api_keys`` permission."""
 
     @functools.wraps(view_func)
     def _wrapped(request, *args, **kwargs):
@@ -80,64 +94,195 @@ def _require_manage_api_keys(view_func):
 
 
 # ---------------------------------------------------------------------------
+# Studio metadata & Explorer helpers
+# ---------------------------------------------------------------------------
+
+
+def _studio_catalog_context(request, org, org_workspaces: list[Workspace]) -> dict[str, Any]:
+    tools_list = all_tools()
+    categories: list[dict[str, Any]] = []
+    by_cat: dict[str, list[dict[str, Any]]] = {}
+    category_labels = {
+        "workspaces": "Workspaces & Cross-Workspace",
+        "boards": "Visual Canvas (Boards)",
+        "shots": "Shot Inspiration & Clipper",
+        "ideas": "Ideas Kanban",
+        "publishing": "Posts & Publishing",
+        "accounts": "Social Accounts",
+        "media": "Media Library",
+        "calendar": "Calendar & Queues",
+        "approvals": "Approvals & Comments",
+        "analytics": "Analytics",
+        "inbox": "Unified Inbox",
+        "intelligence": "YouTube Intelligence",
+        "general": "General",
+    }
+
+    serialized_tools: list[dict[str, Any]] = []
+    read_only_tools: list[dict[str, Any]] = []
+    for t in tools_list:
+        item = {
+            "name": t.name,
+            "title": t.title or t.name.replace("_", " ").title(),
+            "category": t.category,
+            "category_label": category_labels.get(t.category, t.category.title()),
+            "description": t.description,
+            "read_only": t.read_only,
+            "destructive": t.destructive,
+            "idempotent": t.idempotent,
+            "open_world": t.open_world,
+            "required_permissions": list(t.required_permissions),
+            "example_prompt": t.example_prompt,
+            "input_schema": t.input_schema,
+        }
+        serialized_tools.append(item)
+        by_cat.setdefault(t.category, []).append(item)
+        if t.read_only:
+            read_only_tools.append(item)
+
+    ordered_cats = [
+        "workspaces",
+        "boards",
+        "shots",
+        "ideas",
+        "publishing",
+        "accounts",
+        "media",
+        "calendar",
+        "approvals",
+        "analytics",
+        "inbox",
+        "intelligence",
+        "general",
+    ]
+    for cat in ordered_cats:
+        if cat in by_cat:
+            categories.append(
+                {
+                    "slug": cat,
+                    "label": category_labels.get(cat, cat.title()),
+                    "count": len(by_cat[cat]),
+                    "tools": by_cat[cat],
+                }
+            )
+
+    res_catalog = explorer_resource_catalog()
+    prompts_data = [
+        {
+            "name": p.name,
+            "description": p.description,
+            "arguments": [dict(a) for a in p.arguments],
+        }
+        for p in PROMPT_SPECS
+    ]
+
+    mcp_url = request.build_absolute_uri("/api/v1/mcp/")
+    oauth_resource_url = request.build_absolute_uri("/.well-known/oauth-protected-resource")
+    oauth_server_url = request.build_absolute_uri("/.well-known/oauth-authorization-server")
+    rest_base_url = request.build_absolute_uri("/api/v1/")
+
+    zero_acc_count = sum(1 for w in org_workspaces if getattr(w, "_connected_count", 0) == 0)
+
+    return {
+        "mcp_url": mcp_url,
+        "oauth_resource_url": oauth_resource_url,
+        "oauth_server_url": oauth_server_url,
+        "rest_base_url": rest_base_url,
+        "tool_count": len(serialized_tools),
+        "read_tool_count": len(read_only_tools),
+        "write_tool_count": len(serialized_tools) - len(read_only_tools),
+        "resource_count": len(res_catalog["static"]),
+        "template_count": len(res_catalog["templates"]),
+        "prompt_count": len(prompts_data),
+        "workspace_count": len(org_workspaces),
+        "zero_account_workspaces": zero_acc_count,
+        "categories": categories,
+        "resources": res_catalog,
+        "prompts": prompts_data,
+        "studio_payload": {
+            "mcpUrl": mcp_url,
+            "oauthServerUrl": oauth_server_url,
+            "restBaseUrl": rest_base_url,
+            "orgName": org.name,
+            "tools": serialized_tools,
+            "readOnlyTools": [
+                {
+                    "name": t["name"],
+                    "title": t["title"],
+                    "category": t["category_label"],
+                    "input_schema": t["input_schema"],
+                }
+                for t in read_only_tools
+            ],
+            "resources": res_catalog["static"],
+            "resourceTemplates": res_catalog["templates"],
+            "prompts": prompts_data,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # List
 # ---------------------------------------------------------------------------
 
 
 @_require_manage_api_keys
 def list_keys(request):
-    """Render the API-keys list page for the current org.
-
-    Prefetches every relation the list template uses so the page renders
-    in a constant number of queries regardless of key count. Status is
-    a computed property — keys can be in one of three buckets:
-    ``active``, ``revoked``, ``expired`` — so the template can chip them
-    consistently.
-    """
+    """Render MCP & AI Studio (API keys, OAuth 2.1, client configs, explorer, sandbox)."""
     org = request.org
     show_all = request.GET.get("show") == "all"
     qs = (
-        ApiKey.objects.filter(workspace__organization=org)
-        .select_related("workspace", "issued_by")
-        .prefetch_related("social_accounts")
+        ApiKey.objects.filter(organization=org)
+        .select_related("organization", "workspace", "issued_by")
+        .prefetch_related("workspaces", "social_accounts__workspace")
         .order_by("-created_at")
     )
     if not show_all:
         qs = qs.filter(revoked_at__isnull=True)
-    # Per-request memo (keyed by workspace id) so the Edit modal's grantable
-    # permissions + connected accounts are computed once per workspace, not
-    # once per key.
-    memo: dict = {"grantable": {}, "accounts": {}}
+
+    org_workspaces = list(Workspace.objects.filter(organization=org, is_archived=False).order_by("name"))
+    connected_accounts = list(
+        SocialAccount.objects.select_related("workspace")
+        .filter(workspace__in=org_workspaces, connection_status=SocialAccount.ConnectionStatus.CONNECTED)
+        .order_by("workspace__name", "platform", "account_name")
+    )
+    accounts_by_ws: dict = {}
+    for sa in connected_accounts:
+        accounts_by_ws.setdefault(sa.workspace_id, []).append(sa)
+    for ws in org_workspaces:
+        ws._connected_count = len(accounts_by_ws.get(ws.id, []))
+
+    memo: dict = {"grantable": {}, "accounts": dict(accounts_by_ws), "org_workspaces": org_workspaces}
     rows = [_row_context(k, user=request.user, memo=memo) for k in qs]
-    # Surface a "Show N revoked" toggle only when there's actually something
-    # behind it — avoids a noisy control on an org that's never revoked a key.
-    revoked_count = ApiKey.objects.filter(workspace__organization=org, revoked_at__isnull=False).count()
-    # One-time token reveal handed off from ``issue_key`` via the session
-    # (Post/Redirect/Get). Pop it so it shows exactly once — a reload of
-    # this page finds nothing and the modal stays closed.
+    revoked_count = ApiKey.objects.filter(organization=org, revoked_at__isnull=False).count()
+
     reveal_token = request.session.pop("reveal_token", None)
     reveal_key_name = request.session.pop("reveal_key_name", None)
+    reveal_scope_summary = request.session.pop("reveal_scope_summary", None)
+
+    studio = _studio_catalog_context(request, org, org_workspaces)
+
     context = {
         "settings_active": "api_keys",
         "rows": rows,
         "show_all": show_all,
         "revoked_count": revoked_count,
-        # Empty issuance form context — the modal renders inside the
-        # same page so we don't need a separate route.
-        "issuance": _initial_issuance_context(org, request.user),
+        "issuance": {
+            "workspaces": org_workspaces,
+            "scope_modes": ApiKey.ScopeMode.choices,
+            "account_scopes": ApiKey.AccountScope.choices,
+        },
         "reveal_token": reveal_token,
         "reveal_key_name": reveal_key_name,
+        "reveal_scope_summary": reveal_scope_summary,
+        "studio": studio,
+        "studio_payload": studio["studio_payload"],
     }
     return render(request, "api_keys/list.html", context)
 
 
 def _row_context(api_key: ApiKey, *, user, memo: dict) -> dict:
-    """Adapt an ``ApiKey`` row into the dict the list template expects.
-
-    ``memo`` is a per-request cache (``{"grantable": {ws_id: ...},
-    "accounts": {ws_id: ...}}``) so the Edit modal's grantable-permission and
-    connected-account lookups run once per workspace, not once per key.
-    """
+    """Adapt an ``ApiKey`` row into the dict the list & edit modal templates expect."""
     if api_key.revoked_at is not None:
         status = "revoked"
     elif api_key.expires_at and api_key.expires_at <= timezone.now():
@@ -146,41 +291,51 @@ def _row_context(api_key: ApiKey, *, user, memo: dict) -> dict:
         status = "active"
 
     on_key_accounts = list(api_key.social_accounts.all())
+    scoped_workspaces = list(api_key.workspaces.filter(is_archived=False).order_by("name"))
+    org_workspaces: list[Workspace] = memo.get("org_workspaces") or list(
+        Workspace.objects.filter(organization_id=api_key.organization_id, is_archived=False).order_by("name")
+    )
 
-    # Edit-modal context — only active keys get an Edit button, so don't pay
-    # the grantable/connected queries for revoked or expired rows.
+    if api_key.scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+        scope_badge = "Single workspace"
+        scope_label = api_key.workspace.name if api_key.workspace else "No workspace"
+        candidate_workspaces = [api_key.workspace] if api_key.workspace else []
+    elif api_key.scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+        scope_badge = f"{len(scoped_workspaces)} workspaces"
+        scope_label = ", ".join(w.name for w in scoped_workspaces) or "0 workspaces"
+        candidate_workspaces = scoped_workspaces
+    else:
+        scope_badge = "All workspaces"
+        scope_label = f"All accessible ({api_key.organization.name})"
+        candidate_workspaces = org_workspaces
+
     editable_permissions: list[tuple[str, str, bool]] = []
     locked_permissions: list[str] = []
     editable_accounts: list[tuple] = []
+    editable_workspaces: list[tuple] = []
+
     if status == "active":
-        workspace = api_key.workspace
-        grantable = memo["grantable"].get(workspace.id)
-        if grantable is None:
-            # include_hidden=True so the modal's grantable set matches exactly
-            # what ``services.update_api_key`` grants over — no silent drop of a
-            # held-but-issuance-hidden permission.
-            grantable = _grantable_permissions(user, workspace, include_hidden=True)
-            memo["grantable"][workspace.id] = grantable
-        connected = memo["accounts"].get(workspace.id)
-        if connected is None:
-            connected = list(
-                SocialAccount.objects.filter(
-                    workspace=workspace,
-                    connection_status=SocialAccount.ConnectionStatus.CONNECTED,
-                ).order_by("platform", "account_name")
-            )
-            memo["accounts"][workspace.id] = connected
+        grantable = _grantable_permissions_multi(user, candidate_workspaces, memo=memo, include_hidden=True)
+        connected: list[SocialAccount] = []
+        for ws in candidate_workspaces:
+            ws_acc = memo["accounts"].get(ws.id)
+            if ws_acc is None:
+                ws_acc = list(
+                    SocialAccount.objects.select_related("workspace")
+                    .filter(
+                        workspace=ws,
+                        connection_status=SocialAccount.ConnectionStatus.CONNECTED,
+                    )
+                    .order_by("platform", "account_name")
+                )
+                memo["accounts"][ws.id] = ws_acc
+            connected.extend(ws_acc)
 
         current = set(api_key.permissions or [])
         grantable_keys = {k for k, _ in grantable}
         editable_permissions = [(perm_key, label, perm_key in current) for perm_key, label in grantable]
-        # Perms the key holds that this editor can't grant — shown locked so
-        # the editor sees the full scope but can't strip what they don't control.
         locked_permissions = sorted(current - grantable_keys)
 
-        # Account checkboxes = connected-in-workspace ∪ accounts already on the
-        # key, so an allowlisted-but-now-disconnected account stays pre-checked
-        # rather than silently dropping off on save.
         on_key_ids = {a.id for a in on_key_accounts}
         connected_ids = {sa.id for sa in connected}
         editable_accounts = [(sa, sa.id in on_key_ids) for sa in connected]
@@ -188,10 +343,16 @@ def _row_context(api_key: ApiKey, *, user, memo: dict) -> dict:
             if sa.id not in connected_ids:
                 editable_accounts.append((sa, True))
 
+        selected_ws_ids = {w.id for w in scoped_workspaces}
+        editable_workspaces = [(w, w.id in selected_ws_ids) for w in org_workspaces]
+
     return {
         "id": api_key.id,
         "name": api_key.name,
-        "workspace_name": api_key.workspace.name,
+        "scope_mode": api_key.scope_mode,
+        "scope_badge": scope_badge,
+        "account_scope": api_key.account_scope,
+        "workspace_name": scope_label,
         "accounts": on_key_accounts,
         "permissions": list(api_key.permissions or []),
         "last_used_at": api_key.last_used_at,
@@ -199,105 +360,139 @@ def _row_context(api_key: ApiKey, *, user, memo: dict) -> dict:
         "created_at": api_key.created_at,
         "expires_at": api_key.expires_at,
         "status": status,
-        # Edit-modal context (empty for non-active rows).
-        "editable_permissions": editable_permissions,  # [(key, label, checked)]
-        "locked_permissions": locked_permissions,  # [str]
-        "editable_accounts": editable_accounts,  # [(SocialAccount, checked)]
+        "editable_permissions": editable_permissions,
+        "locked_permissions": locked_permissions,
+        "editable_accounts": editable_accounts,
+        "editable_workspaces": editable_workspaces,
     }
 
 
-def _initial_issuance_context(org, user) -> dict:
-    """Build the initial state for the issuance modal.
-
-    The workspace dropdown is rendered server-side from the org's
-    workspaces; everything downstream (accounts, permissions) loads via
-    the HTMX partial on workspace change.
-    """
-    workspaces = Workspace.objects.filter(organization=org, is_archived=False).order_by("name")
-    return {"workspaces": workspaces}
-
-
 # ---------------------------------------------------------------------------
-# HTMX partial — workspace → accounts + permissions
+# HTMX partial — scope / workspace → accounts + permissions
 # ---------------------------------------------------------------------------
 
 
 @_require_manage_api_keys
 def workspace_options_partial(request):
-    """Return a partial with the social-account checkboxes and grantable
-    permission catalog for the selected workspace.
+    """Return social-account checkboxes and grantable permissions for chosen scope."""
+    scope_mode = (request.GET.get("scope_mode") or ApiKey.ScopeMode.SINGLE_WORKSPACE).strip()
+    if scope_mode not in ApiKey.ScopeMode.values:
+        scope_mode = ApiKey.ScopeMode.SINGLE_WORKSPACE
 
-    Triggered by ``hx-trigger="change"`` on the workspace ``<select>``.
-    The permission set is intersected with what the issuer (the logged-in
-    user) actually holds in this workspace — an admin without
-    ``publish_directly`` in workspace X cannot tick the
-    ``publish_directly`` checkbox for a key in workspace X, even via a
-    tampered form post (which ``services.issue_api_key`` re-validates).
-    """
-    workspace_id = request.GET.get("workspace_id")
-    if not workspace_id:
-        return HttpResponse("")
-    try:
-        workspace = Workspace.objects.get(id=workspace_id, organization=request.org)
-    except (Workspace.DoesNotExist, ValueError, DjangoValidationError):
-        # Django's UUIDField raises ``django.core.exceptions.ValidationError``
-        # (not ``ValueError``) when the input doesn't parse as a UUID,
-        # so a tampered HTMX trigger like ``workspace_id=not-a-uuid``
-        # used to escape this handler and 500. Catch all three exception
-        # types and don't differentiate a bad UUID from a foreign-org
-        # workspace — the empty response is identical to "no workspace
-        # picked", which is what the cascade UI expects.
-        return HttpResponse("")
+    workspaces: list[Workspace] = []
+    if scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+        workspace_id = request.GET.get("workspace_id")
+        if not workspace_id:
+            return HttpResponse("")
+        try:
+            ws = Workspace.objects.get(id=workspace_id, organization=request.org)
+        except (Workspace.DoesNotExist, ValueError, DjangoValidationError):
+            return HttpResponse("")
+        workspaces = [ws]
+    elif scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+        ws_ids = [w for w in request.GET.getlist("workspace_ids") if w]
+        if ws_ids:
+            try:
+                workspaces = list(
+                    Workspace.objects.filter(id__in=ws_ids, organization=request.org, is_archived=False).order_by(
+                        "name"
+                    )
+                )
+            except (ValueError, DjangoValidationError):
+                return HttpResponse("")
+        if not workspaces:
+            return render(
+                request,
+                "api_keys/_workspace_options.html",
+                {
+                    "scope_mode": scope_mode,
+                    "awaiting_selection": True,
+                    "workspaces": [],
+                    "accounts": [],
+                    "grantable_permissions": [],
+                },
+            )
+    else:  # ALL_WORKSPACES
+        member_ws_ids = WorkspaceMembership.objects.filter(
+            user=request.user,
+            workspace__organization=request.org,
+            workspace__is_archived=False,
+        ).values_list("workspace_id", flat=True)
+        workspaces = list(
+            Workspace.objects.filter(id__in=member_ws_ids, organization=request.org, is_archived=False).order_by("name")
+        )
 
-    # Show all connected accounts; the issue endpoint re-checks the
-    # account → workspace mapping before persisting.
-    accounts = SocialAccount.objects.filter(
-        workspace=workspace,
-        connection_status=SocialAccount.ConnectionStatus.CONNECTED,
-    ).order_by("platform", "account_name")
-
-    # Permission catalog scoped to what THIS issuer can grant in THIS
-    # workspace — see ``_grantable_permissions`` for the rule.
-    grantable = _grantable_permissions(request.user, workspace)
+    accounts = list(
+        SocialAccount.objects.select_related("workspace")
+        .filter(
+            workspace__in=workspaces,
+            connection_status=SocialAccount.ConnectionStatus.CONNECTED,
+        )
+        .order_by("workspace__name", "platform", "account_name")
+    )
+    grantable = _grantable_permissions_multi(request.user, workspaces)
 
     context = {
-        "workspace": workspace,
+        "workspace": workspaces[0] if len(workspaces) == 1 else None,
+        "workspaces": workspaces,
+        "scope_mode": scope_mode,
+        "awaiting_selection": False,
         "accounts": accounts,
         "grantable_permissions": grantable,
+        "default_account_scope": (
+            ApiKey.AccountScope.WORKSPACE_ONLY
+            if (scope_mode != ApiKey.ScopeMode.SINGLE_WORKSPACE or not accounts)
+            else ApiKey.AccountScope.ALLOWLIST
+        ),
     }
     return render(request, "api_keys/_workspace_options.html", context)
 
 
 def _grantable_permissions(user, workspace, *, include_hidden: bool = False) -> list[tuple[str, str]]:
-    """Return ``[(perm_key, label), ...]`` of permissions the user can
-    grant in ``workspace``.
-
-    ``include_hidden`` keeps issuance-hidden permissions in the list. The
-    issuance picker leaves it ``False`` (don't offer not-yet-shipped
-    features when minting a key); the *edit* modal sets it ``True`` so the
-    modal's grantable set matches exactly what ``services.update_api_key``
-    grants over (``held ∩ PERMISSION_KEYS``) — otherwise a held permission
-    that's hidden-from-issuance could be silently stripped on save.
-
-    The rule mirrors what ``services.issue_api_key`` will enforce
-    server-side: an issuer can only grant a permission they themselves
-    hold via their workspace membership. This way the UI doesn't offer
-    permissions the user can't actually issue.
-
-    Labels are derived from the permission key — ``PERMISSION_KEYS`` is
-    a flat list of slugs in ``apps.members.models``, with no
-    human-readable label dict alongside it. Titlecasing the underscored
-    slug ("create_posts" → "Create posts") gives a friendly-enough
-    label for the modal without us having to maintain a parallel dict.
-    """
+    """Return ``[(perm_key, label), ...]`` the user can grant in ``workspace``."""
     try:
         membership = WorkspaceMembership.objects.select_related("custom_role").get(user=user, workspace=workspace)
     except WorkspaceMembership.DoesNotExist:
         return []
     held = {k for k, v in membership.effective_permissions.items() if v}
     return [
-        (k, k.replace("_", " ").capitalize()) for k in PERMISSION_KEYS if k in held and k not in _HIDDEN_FROM_ISSUANCE
+        (k, k.replace("_", " ").capitalize())
+        for k in PERMISSION_KEYS
+        if k in held and (include_hidden or k not in _HIDDEN_FROM_ISSUANCE)
     ]
+
+
+def _grantable_permissions_multi(
+    user,
+    workspaces: list[Workspace],
+    *,
+    memo: dict | None = None,
+    include_hidden: bool = False,
+) -> list[tuple[str, str]]:
+    """Compute union of grantable permissions ``user`` holds across ``workspaces``."""
+    if not workspaces:
+        return []
+    if len(workspaces) == 1 and memo is not None and workspaces[0].id in memo.get("grantable", {}):
+        return memo["grantable"][workspaces[0].id]
+
+    held_union: set[str] = set()
+    memberships = {
+        m.workspace_id: m
+        for m in WorkspaceMembership.objects.select_related("custom_role").filter(user=user, workspace__in=workspaces)
+    }
+    for ws in workspaces:
+        m = memberships.get(ws.id)
+        if m:
+            held_union |= {k for k, v in m.effective_permissions.items() if v}
+
+    result = [
+        (k, k.replace("_", " ").capitalize())
+        for k in PERMISSION_KEYS
+        if k in held_union and (include_hidden or k not in _HIDDEN_FROM_ISSUANCE)
+    ]
+    if len(workspaces) == 1 and memo is not None:
+        memo.setdefault("grantable", {})[workspaces[0].id] = result
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -306,14 +501,6 @@ def _grantable_permissions(user, workspace, *, include_hidden: bool = False) -> 
 
 
 def _parse_expires_at(expires_at_str: str):
-    """Parse the optional ``expires_at`` form value.
-
-    Accepts either a full ISO timestamp or a date-only value from
-    ``<input type="date">`` (treated as end-of-day in the current timezone).
-    Returns ``(datetime | None, error | None)`` — an empty string is "no
-    expiry" (``(None, None)``), an unparseable value yields an error string.
-    Shared by ``issue_key`` and ``edit_key`` so the two endpoints agree.
-    """
     if not expires_at_str:
         return None, None
 
@@ -331,9 +518,6 @@ def _parse_expires_at(expires_at_str: str):
         return None, "Could not parse expires_at."
 
     if date_only is not None:
-        # Date-only value (e.g. ``<input type="date">``) → end of that day, so
-        # a key set to expire on a date stays valid through it. ``parse_datetime``
-        # would otherwise hand back a naive *midnight*, expiring it a day early.
         dt = datetime.combine(date_only, time.max)
 
     assert dt is not None
@@ -342,39 +526,32 @@ def _parse_expires_at(expires_at_str: str):
     return dt, None
 
 
-def _resolve_account_allowlist(account_ids, workspace) -> tuple[list, str | None]:
-    """Resolve posted ``social_account_ids`` to SocialAccounts in ``workspace``.
-
-    Returns ``(accounts, error | None)``. A tampered POST can carry a non-UUID
-    ``social_account_ids`` value; the ``UUIDField`` coercion then raises
-    ``ValueError``/``ValidationError`` when the queryset is evaluated — the same
-    failure the ``workspace_id`` path guards against (see
-    ``workspace_options_partial``). Catch it and treat it identically to
-    "accounts not in this workspace" so a malformed post yields a clean
-    validation error + redirect rather than a 500.
-
-    Shared by ``issue_key`` and ``edit_key`` so the two endpoints agree.
-    """
+def _resolve_account_allowlist(account_ids, workspaces) -> tuple[list, str | None]:
+    """Resolve posted ``social_account_ids`` against single Workspace or list of Workspaces."""
+    if isinstance(workspaces, Workspace):
+        ws_list = [workspaces]
+        err_msg = "Some selected accounts do not belong to that workspace."
+    else:
+        ws_list = list(workspaces)
+        err_msg = "Some selected accounts do not belong to the selected workspace scope."
     try:
-        accounts = list(SocialAccount.objects.filter(id__in=account_ids, workspace=workspace))
+        accounts = list(SocialAccount.objects.filter(id__in=account_ids, workspace__in=ws_list))
     except (ValueError, DjangoValidationError):
-        return [], "Some selected accounts do not belong to that workspace."
+        return [], err_msg
     if len(accounts) != len(set(account_ids)):
-        return accounts, "Some selected accounts do not belong to that workspace."
+        return accounts, err_msg
     return accounts, None
 
 
 @_require_manage_api_keys
 @require_http_methods(["POST"])
 def issue_key(request):
-    """Issue a new key, then render the one-time-reveal modal.
-
-    The plaintext token is shown to the user **once** in this response;
-    we never store it. Subsequent requests can see the key in the list,
-    but never see the token.
-    """
+    """Issue a new single- or multi-workspace API key with PRG reveal modal."""
     name = (request.POST.get("name") or "").strip()
+    scope_mode = (request.POST.get("scope_mode") or ApiKey.ScopeMode.SINGLE_WORKSPACE).strip()
+    account_scope = (request.POST.get("account_scope") or ApiKey.AccountScope.ALLOWLIST).strip()
     workspace_id = request.POST.get("workspace_id") or ""
+    workspace_ids = [w for w in request.POST.getlist("workspace_ids") if w]
     account_ids = request.POST.getlist("social_account_ids")
     permission_keys = request.POST.getlist("permissions")
     expires_at_str = (request.POST.get("expires_at") or "").strip()
@@ -382,26 +559,60 @@ def issue_key(request):
     errors: list[str] = []
     if not name:
         errors.append("Name is required.")
-    if not workspace_id:
-        errors.append("Workspace is required.")
-    if not account_ids:
-        errors.append("Select at least one connected account.")
+    if scope_mode not in ApiKey.ScopeMode.values:
+        errors.append("Unsupported scope mode.")
+    if account_scope not in ApiKey.AccountScope.values:
+        errors.append("Unsupported account access mode.")
 
     workspace = None
-    if workspace_id and not errors:
-        try:
-            workspace = Workspace.objects.get(id=workspace_id, organization=request.org)
-        except (Workspace.DoesNotExist, ValueError, DjangoValidationError):
-            # ``ValidationError`` covers the malformed-UUID path; see the
-            # corresponding catch in ``workspace_options_partial`` for
-            # the full rationale.
-            errors.append("Selected workspace is not in this organisation.")
+    selected_workspaces: list[Workspace] = []
+    candidate_workspaces: list[Workspace] = []
+
+    if scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+        if not workspace_id:
+            errors.append("Workspace is required.")
+        elif not errors:
+            try:
+                workspace = Workspace.objects.get(id=workspace_id, organization=request.org)
+                candidate_workspaces = [workspace]
+            except (Workspace.DoesNotExist, ValueError, DjangoValidationError):
+                errors.append("Selected workspace is not in this organisation.")
+    elif scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+        if not workspace_ids:
+            errors.append("Select at least one workspace.")
+        elif not errors:
+            try:
+                selected_workspaces = list(
+                    Workspace.objects.filter(id__in=workspace_ids, organization=request.org, is_archived=False)
+                )
+            except (ValueError, DjangoValidationError):
+                errors.append("Some selected workspaces do not belong to this organisation.")
+            if not errors and len(selected_workspaces) != len(set(workspace_ids)):
+                errors.append("Some selected workspaces do not belong to this organisation.")
+            candidate_workspaces = selected_workspaces
+    elif scope_mode == ApiKey.ScopeMode.ALL_WORKSPACES:
+        member_ws_ids = WorkspaceMembership.objects.filter(
+            user=request.user,
+            workspace__organization=request.org,
+            workspace__is_archived=False,
+        ).values_list("workspace_id", flat=True)
+        candidate_workspaces = list(
+            Workspace.objects.filter(id__in=member_ws_ids, organization=request.org, is_archived=False)
+        )
+        if not candidate_workspaces:
+            errors.append("You have no active workspace memberships in this organisation.")
 
     accounts: list[SocialAccount] = []
-    if workspace is not None:
-        accounts, acct_err = _resolve_account_allowlist(account_ids, workspace)
-        if acct_err:
-            errors.append(acct_err)
+    if account_scope == ApiKey.AccountScope.ALLOWLIST:
+        if not account_ids:
+            errors.append("Select at least one connected account.")
+        elif candidate_workspaces:
+            target = workspace if scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE else candidate_workspaces
+            accounts, acct_err = _resolve_account_allowlist(account_ids, target)
+            if acct_err:
+                errors.append(acct_err)
+    elif account_scope == ApiKey.AccountScope.WORKSPACE_ONLY:
+        accounts = []
 
     expires_at, exp_err = _parse_expires_at(expires_at_str)
     if exp_err:
@@ -414,7 +625,11 @@ def issue_key(request):
 
     try:
         issued = services.issue_api_key(
+            organization=request.org,
             workspace=workspace,
+            workspaces=selected_workspaces,
+            scope_mode=scope_mode,
+            account_scope=account_scope,
             social_accounts=accounts,
             issued_by=request.user,
             name=name,
@@ -425,44 +640,34 @@ def issue_key(request):
         messages.error(request, str(exc))
         return redirect("api_keys:list")
 
-    # Post/Redirect/Get. Stash the one-time token in the session and
-    # redirect to the list, which pops it and renders the reveal modal on
-    # the way through. Rendering the list *directly* from this POST (the
-    # previous behaviour) left the browser sitting on the ``/issue/``
-    # endpoint, so a refresh re-submitted the form and minted a brand-new
-    # key — and re-popped the reveal modal — every time.
-    #
-    # The token never rides the URL/Location header: sessions here are
-    # DB-backed (``SESSION_ENGINE = ...sessions.backends.db``), so only the
-    # opaque session id is in the cookie. ``list_keys`` pops the value, so
-    # it's still shown exactly once and a later reload sees nothing.
     request.session["reveal_token"] = issued.plaintext_token
     request.session["reveal_key_name"] = issued.api_key.name
+    if scope_mode == ApiKey.ScopeMode.ALL_WORKSPACES:
+        summary = f"All accessible workspaces ({request.org.name})"
+    elif scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+        summary = f"{len(selected_workspaces)} selected workspace(s)"
+    else:
+        summary = workspace.name if workspace else request.org.name
+    if account_scope == ApiKey.AccountScope.WORKSPACE_ONLY:
+        summary += " · workspace data only"
+    request.session["reveal_scope_summary"] = summary
     return redirect("api_keys:list")
 
 
 # ---------------------------------------------------------------------------
-# Revoke
+# Revoke & Edit
 # ---------------------------------------------------------------------------
 
 
 @_require_manage_api_keys
 @require_http_methods(["POST"])
 def revoke_key(request, key_id):
-    """Soft-revoke a key.
-
-    The actual delete is deferred to the background sweep (or a future
-    admin action) — we only set ``revoked_at`` so the verify_token path
-    rejects subsequent uses immediately. The cache is busted inside
-    ``services.revoke_api_key`` via the signal handler, so propagation
-    is immediate even across workers.
-    """
+    """Soft-revoke a key in ``request.org``."""
     key = get_object_or_404(
-        ApiKey.objects.select_related("workspace", "workspace__organization"),
+        ApiKey.objects.select_related("organization", "workspace", "workspace__organization"),
         id=key_id,
     )
-    # Defence in depth — never revoke a key outside the current org.
-    if key.workspace.organization_id != request.org.id:
+    if key.organization_id != request.org.id:
         raise Http404()
     if key.revoked_at is None:
         services.revoke_api_key(key)
@@ -472,44 +677,63 @@ def revoke_key(request, key_id):
     return redirect("api_keys:list")
 
 
-# ---------------------------------------------------------------------------
-# Edit
-# ---------------------------------------------------------------------------
-
-
 @_require_manage_api_keys
 @require_http_methods(["POST"])
 def edit_key(request, key_id):
-    """Update an existing key's permissions, account allowlist, and expiry.
-
-    A plain POST + redirect (PRG), like ``issue_key``/``revoke_key`` — not
-    HTMX — so we sidestep the teleport/HTMX interplay and reuse the flash
-    messages. Org-scoping mirrors ``revoke_key`` (defence in depth), and the
-    heavy lifting + re-validation lives in ``services.update_api_key``.
-    """
+    """Update an existing key's workspace scope, account access, permissions, and expiry."""
     key = get_object_or_404(
-        ApiKey.objects.select_related("workspace", "workspace__organization"),
+        ApiKey.objects.select_related("organization", "workspace", "workspace__organization").prefetch_related(
+            "workspaces"
+        ),
         id=key_id,
     )
-    # Defence in depth — never edit a key outside the current org.
-    if key.workspace.organization_id != request.org.id:
+    if key.organization_id != request.org.id:
         raise Http404()
 
-    # Only active keys are editable (mirror the row's Edit button gating).
     if not key.is_active:
         messages.info(request, f"Key “{key.name}” is not active; it can't be edited.")
         return redirect("api_keys:list")
 
+    account_scope = (request.POST.get("account_scope") or key.account_scope).strip()
+    if account_scope not in ApiKey.AccountScope.values:
+        account_scope = key.account_scope
     account_ids = request.POST.getlist("social_account_ids")
     permission_keys = request.POST.getlist("permissions")
     expires_at, exp_err = _parse_expires_at((request.POST.get("expires_at") or "").strip())
 
     errors: list[str] = []
-    if not account_ids:
-        errors.append("Select at least one connected account.")
-    accounts, acct_err = _resolve_account_allowlist(account_ids, key.workspace)
-    if acct_err:
-        errors.append(acct_err)
+    updated_workspaces = None
+    if key.scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES and "workspace_ids" in request.POST:
+        ws_ids = [w for w in request.POST.getlist("workspace_ids") if w]
+        if not ws_ids:
+            errors.append("Select at least one workspace.")
+        else:
+            try:
+                updated_workspaces = list(
+                    Workspace.objects.filter(id__in=ws_ids, organization=request.org, is_archived=False)
+                )
+            except (ValueError, DjangoValidationError):
+                errors.append("Some selected workspaces do not belong to this organisation.")
+            if not errors and len(updated_workspaces) != len(set(ws_ids)):
+                errors.append("Some selected workspaces do not belong to this organisation.")
+
+    if key.scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+        target_ws: Any = key.workspace
+    elif updated_workspaces is not None:
+        target_ws = updated_workspaces
+    elif key.scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+        target_ws = list(key.workspaces.filter(is_archived=False))
+    else:
+        target_ws = list(Workspace.objects.filter(organization=request.org, is_archived=False))
+
+    accounts: list[SocialAccount] = []
+    if account_scope == ApiKey.AccountScope.ALLOWLIST:
+        if not account_ids:
+            errors.append("Select at least one connected account.")
+        else:
+            accounts, acct_err = _resolve_account_allowlist(account_ids, target_ws)
+            if acct_err:
+                errors.append(acct_err)
     if exp_err:
         errors.append(exp_err)
 
@@ -525,6 +749,8 @@ def edit_key(request, key_id):
             permissions=permission_keys,
             social_accounts=accounts,
             expires_at=expires_at,
+            workspaces=updated_workspaces,
+            account_scope=account_scope,
         )
     except ValueError as exc:
         messages.error(request, str(exc))
@@ -532,3 +758,112 @@ def edit_key(request, key_id):
 
     messages.success(request, f"Updated “{key.name}”.")
     return redirect("api_keys:list")
+
+
+# ---------------------------------------------------------------------------
+# Live Read-Only MCP Sandbox (admin-only, strict read_only enforcement)
+# ---------------------------------------------------------------------------
+
+
+@_require_manage_api_keys
+@require_http_methods(["POST"])
+def sandbox_execute(request):
+    """Execute one strictly read-only MCP tool or resource read on behalf of the org admin."""
+    try:
+        body = json.loads((request.body or b"{}").decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"ok": False, "error": "Invalid JSON body."}, status=400)
+    if not isinstance(body, dict):
+        return JsonResponse({"ok": False, "error": "Request body must be a JSON object."}, status=400)
+
+    mode = str(body.get("mode") or "tool").strip()
+    memberships = list(
+        WorkspaceMembership.objects.select_related("workspace", "workspace__organization", "custom_role")
+        .filter(user=request.user, workspace__organization=request.org, workspace__is_archived=False)
+        .order_by("workspace__name")
+    )
+    if not memberships:
+        return JsonResponse(
+            {"ok": False, "error": "No active workspace memberships found in this organization."},
+            status=403,
+        )
+
+    ws_ids = [m.workspace_id for m in memberships]
+    accounts = list(
+        SocialAccount.objects.filter(
+            workspace_id__in=ws_ids,
+            connection_status=SocialAccount.ConnectionStatus.CONNECTED,
+        ).order_by("platform", "account_name")
+    )
+    actor = _SandboxActor(
+        user=request.user,
+        organization=request.org,
+        memberships=memberships,
+        accounts=accounts,
+    )
+    context: dict[str, Any] = {
+        "api_key": actor,
+        "membership": memberships[0],
+        "request": request,
+    }
+
+    t0 = time.monotonic()
+    try:
+        if mode == "resource":
+            uri = body.get("resource_uri")
+            result = read_resource_for_context(uri, context)
+            text_out = result["contents"][0]["text"]
+            mime_type = result["contents"][0].get("mimeType", "application/json")
+            try:
+                parsed = json.loads(text_out) if mime_type == "application/json" else text_out
+            except json.JSONDecodeError:
+                parsed = text_out
+            return JsonResponse(
+                {
+                    "ok": True,
+                    "mode": "resource",
+                    "uri": uri,
+                    "mime_type": mime_type,
+                    "elapsed_ms": int((time.monotonic() - t0) * 1000),
+                    "result": parsed,
+                }
+            )
+
+        tool_name = str(body.get("tool_name") or "").strip()
+        tool = get_tool(tool_name)
+        if tool is None:
+            return JsonResponse({"ok": False, "error": f"Unknown MCP tool: {tool_name}"}, status=404)
+        if not tool.read_only:
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "error": f"Sandbox strictly restricts execution to read-only tools ({tool_name} is mutating).",
+                },
+                status=403,
+            )
+
+        arguments = body.get("arguments") or {}
+        if not isinstance(arguments, dict):
+            return JsonResponse({"ok": False, "error": "arguments must be a JSON object."}, status=422)
+        try:
+            _validate_tool_arguments(tool.input_schema, arguments)
+        except _ToolValidationError as exc:
+            return JsonResponse({"ok": False, "error": str(exc)}, status=422)
+
+        raw = tool.handler(arguments, context)
+        text = raw.get("content", [{}])[0].get("text", "")
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            parsed = text
+        return JsonResponse(
+            {
+                "ok": True,
+                "mode": "tool",
+                "tool": tool.name,
+                "elapsed_ms": int((time.monotonic() - t0) * 1000),
+                "result": parsed,
+            }
+        )
+    except JsonRpcError as exc:
+        return JsonResponse({"ok": False, "error": exc.message}, status=422)

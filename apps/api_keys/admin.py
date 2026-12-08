@@ -5,8 +5,19 @@ from apps.api_keys.models import ApiKey, ApiKeyAuditLog, ApiKeyUsageHourly
 
 @admin.register(ApiKey)
 class ApiKeyAdmin(admin.ModelAdmin):
-    list_display = ("name", "workspace", "issued_by", "lookup_prefix", "revoked_at", "last_used_at", "created_at")
-    list_filter = ("workspace", "revoked_at")
+    list_display = (
+        "name",
+        "organization",
+        "scope_mode",
+        "account_scope",
+        "workspace",
+        "issued_by",
+        "lookup_prefix",
+        "revoked_at",
+        "last_used_at",
+        "created_at",
+    )
+    list_filter = ("scope_mode", "account_scope", "organization", "revoked_at")
     search_fields = ("name", "lookup_prefix")
     readonly_fields = (
         "id",
@@ -16,7 +27,7 @@ class ApiKeyAdmin(admin.ModelAdmin):
         "last_used_ip",
         "created_at",
     )
-    filter_horizontal = ("social_accounts",)
+    filter_horizontal = ("workspaces", "social_accounts")
 
 
 @admin.register(ApiKeyAuditLog)

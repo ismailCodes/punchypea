@@ -135,8 +135,12 @@ class IssuedKey:
 
 def issue_api_key(
     *,
-    workspace,
-    social_accounts,
+    workspace=None,
+    workspaces=None,
+    organization=None,
+    scope_mode: str = ApiKey.ScopeMode.SINGLE_WORKSPACE,
+    account_scope: str = ApiKey.AccountScope.ALLOWLIST,
+    social_accounts=(),
     issued_by,
     name: str,
     permissions: list[str],
@@ -147,49 +151,133 @@ def issue_api_key(
     The plaintext lives only in the returned ``IssuedKey``. Callers must
     surface it to the user once and never store it.
 
-    Defense-in-depth on the inputs:
-      * Issuer must hold the org-level ``manage_api_keys`` permission
-        (default-granted to org ``owner`` and ``admin``). The HTTP form view
-        also gates on this, but issuance is callable from shells, management
-        commands, and future internal paths — re-check here so the contract
-        described in the model docstring ("Issue and revoke Agent API keys")
-        is enforced regardless of caller.
-      * Every ``SocialAccount`` in ``social_accounts`` must belong to
-        ``workspace`` (caller's UI form should also enforce this; we re-check
-        here so a tampered POST can't slip a foreign account in).
-      * ``permissions`` must be a subset of the issuer's current
-        effective workspace permissions (so an admin can't grant a
-        permission they don't transitively hold).
-    """
-    from apps.members.models import OrgMembership, WorkspaceMembership, has_org_permission
+    Supports three workspace scoping modes:
+      * ``single_workspace`` (legacy default): bound to ``workspace``.
+      * ``selected_workspaces``: bound to an explicit list of ``workspaces`` in
+        the same organization.
+      * ``all_workspaces``: dynamically resolves to all non-archived workspaces
+        in ``organization`` where ``issued_by`` holds a live membership.
 
-    sa_list = list(social_accounts)
-    if not sa_list:
-        raise ValueError("An API key must allowlist at least one connected account.")
-    for sa in sa_list:
-        if sa.workspace_id != workspace.id:
-            raise ValueError(f"SocialAccount {sa.id} does not belong to workspace {workspace.id}.")
+    Supports two account scoping modes:
+      * ``allowlist`` (default): explicit non-empty ``social_accounts`` M2M.
+      * ``workspace_only``: permits 0 social accounts for workspace-data-only
+        automation (Boards, Shot Inspiration, Ideas, Media, Calendar).
+    """
+    from django.db import transaction
+
+    from apps.members.models import PERMISSION_KEYS, OrgMembership, WorkspaceMembership, has_org_permission
+
+    if scope_mode not in ApiKey.ScopeMode.values:
+        raise ValueError(f"Unsupported scope_mode: {scope_mode!r}")
+    if account_scope not in ApiKey.AccountScope.values:
+        raise ValueError(f"Unsupported account_scope: {account_scope!r}")
+
+    scoped_workspaces: list = []
+    if scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+        if workspace is None:
+            raise ValueError("workspace is required when scope_mode='single_workspace'.")
+        org = organization or workspace.organization
+        if workspace.organization_id != org.id:
+            raise ValueError("Workspace does not belong to the specified organization.")
+        scoped_workspaces = [workspace]
+    elif scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+        seen_ids: set = set()
+        for ws in list(workspaces or []):
+            if ws.id not in seen_ids:
+                seen_ids.add(ws.id)
+                scoped_workspaces.append(ws)
+        if not scoped_workspaces:
+            raise ValueError("Select at least one workspace for a selected_workspaces API key.")
+        org = organization or scoped_workspaces[0].organization
+        for ws in scoped_workspaces:
+            if ws.organization_id != org.id:
+                raise ValueError(f"Workspace {ws.id} does not belong to organization {org.id}.")
+            if ws.is_archived:
+                raise ValueError(f"Workspace {ws.name} is archived and cannot be allowlisted.")
+        if workspace is not None and workspace.id not in seen_ids:
+            raise ValueError("Default workspace must be one of the selected workspaces.")
+    else:  # ALL_WORKSPACES
+        org = organization or (workspace.organization if workspace is not None else None)
+        if org is None:
+            raise ValueError("organization is required when scope_mode='all_workspaces'.")
+        if workspace is not None and workspace.organization_id != org.id:
+            raise ValueError("Default workspace does not belong to the specified organization.")
 
     # Org-level manage_api_keys gate — must be checked before any
     # workspace-permission logic so a non-admin who happens to have rich
     # workspace perms still can't mint a key.
-    org_membership = OrgMembership.objects.filter(user=issued_by, organization_id=workspace.organization_id).first()
+    org_membership = OrgMembership.objects.filter(user=issued_by, organization_id=org.id).first()
     if not has_org_permission(org_membership, "manage_api_keys"):
         raise ValueError(
             f"User {issued_by} lacks the org-level 'manage_api_keys' permission "
-            f"for organization {workspace.organization_id}; cannot issue API keys."
+            f"for organization {org.id}; cannot issue API keys."
         )
 
-    # Permission intersection check — the issuer can only grant what they hold.
-    try:
-        membership = WorkspaceMembership.objects.get(user=issued_by, workspace=workspace)
+    # Workspace membership & permission union check across scoped workspaces.
+    if scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+        try:
+            membership = WorkspaceMembership.objects.select_related("custom_role").get(
+                user=issued_by,
+                workspace=workspace,
+            )
+        except WorkspaceMembership.DoesNotExist as exc:
+            raise ValueError(
+                f"User {issued_by} has no membership in workspace {workspace}; cannot issue an API key on their behalf."
+            ) from exc
         granter_perms = {k for k, v in membership.effective_permissions.items() if v}
-    except WorkspaceMembership.DoesNotExist as exc:
-        raise ValueError(
-            f"User {issued_by} has no membership in workspace {workspace}; cannot issue an API key on their behalf."
-        ) from exc
+        accessible_ws_ids = {workspace.id}
+    elif scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+        memberships = list(
+            WorkspaceMembership.objects.select_related("custom_role").filter(
+                user=issued_by,
+                workspace_id__in=[w.id for w in scoped_workspaces],
+            )
+        )
+        by_ws = {m.workspace_id: m for m in memberships}
+        for ws in scoped_workspaces:
+            if ws.id not in by_ws:
+                raise ValueError(
+                    f"User {issued_by} has no membership in workspace {ws}; cannot issue an API key on their behalf."
+                )
+        granter_perms = set()
+        for m in memberships:
+            granter_perms |= {k for k, v in m.effective_permissions.items() if v}
+        accessible_ws_ids = {w.id for w in scoped_workspaces}
+    else:  # ALL_WORKSPACES
+        memberships = list(
+            WorkspaceMembership.objects.select_related("workspace", "custom_role").filter(
+                user=issued_by,
+                workspace__organization_id=org.id,
+                workspace__is_archived=False,
+            )
+        )
+        if not memberships:
+            raise ValueError(
+                f"User {issued_by} has no active workspace memberships in organization {org.id}; "
+                "cannot issue an all-workspaces API key."
+            )
+        granter_perms = set()
+        for m in memberships:
+            granter_perms |= {k for k, v in m.effective_permissions.items() if v}
+        accessible_ws_ids = {m.workspace_id for m in memberships}
+
+    sa_list = list(social_accounts or [])
+    if account_scope == ApiKey.AccountScope.ALLOWLIST:
+        if not sa_list:
+            raise ValueError("An API key must allowlist at least one connected account.")
+        for sa in sa_list:
+            if scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+                if sa.workspace_id != workspace.id:
+                    raise ValueError(f"SocialAccount {sa.id} does not belong to workspace {workspace.id}.")
+            elif sa.workspace_id not in accessible_ws_ids:
+                raise ValueError(f"SocialAccount {sa.id} does not belong to an accessible workspace in scope.")
+    elif sa_list:
+        raise ValueError("Cannot attach social accounts to a workspace_only API key.")
 
     requested = set(permissions or [])
+    unknown = requested - set(PERMISSION_KEYS)
+    if unknown:
+        raise ValueError(f"Unknown permission key(s): {sorted(unknown)}")
     ungrantable = requested - granter_perms
     if ungrantable:
         raise ValueError(f"Issuer cannot grant permissions they don't hold: {sorted(ungrantable)}")
@@ -199,45 +287,38 @@ def issue_api_key(
     token_hash = _hmac_hex(random_part)
     plaintext = f"{TOKEN_PREFIX}{random_part}_{lookup}"
 
-    api_key = ApiKey.objects.create(
-        workspace=workspace,
-        issued_by=issued_by,
-        name=name,
-        lookup_prefix=lookup,
-        token_hash=token_hash,
-        permissions=sorted(requested),
-        expires_at=expires_at,
-    )
-    api_key.social_accounts.set(sa_list)
+    with transaction.atomic():
+        api_key = ApiKey.objects.create(
+            organization=org,
+            workspace=workspace if scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE else workspace,
+            scope_mode=scope_mode,
+            account_scope=account_scope,
+            issued_by=issued_by,
+            name=name,
+            lookup_prefix=lookup,
+            token_hash=token_hash,
+            permissions=sorted(requested),
+            expires_at=expires_at,
+        )
+        if scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+            api_key.workspaces.set(scoped_workspaces)
+        if sa_list:
+            api_key.social_accounts.set(sa_list)
     return IssuedKey(api_key=api_key, plaintext_token=plaintext)
 
 
-def update_api_key(api_key: ApiKey, *, editor, permissions: list[str], social_accounts, expires_at=None) -> ApiKey:
-    """Edit an existing key's permissions, account allowlist, and expiry in place.
-
-    Used by the org UI's "Edit" action so a key's scope can change after
-    creation without re-issuing (which would mint a new token and break every
-    agent already using it). The token, ``workspace``, and ``issued_by`` are
-    immutable here.
-
-    Authorization mirrors ``issue_api_key`` — re-checked server-side so a
-    tampered form post can't escape it:
-      * ``editor`` must hold the org-level ``manage_api_keys`` permission.
-      * ``editor`` must have a ``WorkspaceMembership`` in the key's workspace.
-      * Every account must belong to that workspace; the allowlist stays >= 1.
-
-    Permissions get the one twist issuance doesn't need: the editor may only
-    flip permissions **within their own grantable set** (their effective
-    workspace permissions ∩ ``PERMISSION_KEYS``). Any permission the key
-    already holds that the editor cannot grant — e.g. granted by a
-    higher-privileged admin — is **preserved**, never silently stripped. The
-    ``& editor_grantable`` clamp also means a tampered post naming a permission
-    the editor lacks is dropped rather than raising.
-
-    Persists via ``save(update_fields=[...])`` + ``social_accounts.set`` so the
-    ``post_save`` and ``m2m_changed`` signals bust the ``verify_token`` row
-    cache immediately — the new scope applies on the very next API request.
-    """
+def update_api_key(
+    api_key: ApiKey,
+    *,
+    editor,
+    permissions: list[str],
+    social_accounts,
+    expires_at=None,
+    scope_mode: str | None = None,
+    workspaces=None,
+    account_scope: str | None = None,
+) -> ApiKey:
+    """Edit an existing key's scope, permissions, account allowlist, and expiry in place."""
     from django.db import transaction
 
     from apps.members.models import (
@@ -247,42 +328,113 @@ def update_api_key(api_key: ApiKey, *, editor, permissions: list[str], social_ac
         has_org_permission,
     )
 
-    workspace = api_key.workspace
+    org_id = api_key.organization_id or (api_key.workspace.organization_id if api_key.workspace else None)
+    if org_id is None:
+        raise ValueError("API key is missing an organization.")
+
+    new_scope_mode = scope_mode or api_key.scope_mode
+    new_account_scope = account_scope or api_key.account_scope
+    if new_scope_mode not in ApiKey.ScopeMode.values:
+        raise ValueError(f"Unsupported scope_mode: {new_scope_mode!r}")
+    if new_account_scope not in ApiKey.AccountScope.values:
+        raise ValueError(f"Unsupported account_scope: {new_account_scope!r}")
 
     # Org-level gate first — same ordering as issue_api_key, so a non-admin
     # with rich workspace perms still can't edit a key.
-    org_membership = OrgMembership.objects.filter(user=editor, organization_id=workspace.organization_id).first()
+    org_membership = OrgMembership.objects.filter(user=editor, organization_id=org_id).first()
     if not has_org_permission(org_membership, "manage_api_keys"):
         raise ValueError(
             f"User {editor} lacks the org-level 'manage_api_keys' permission "
-            f"for organization {workspace.organization_id}; cannot edit API keys."
+            f"for organization {org_id}; cannot edit API keys."
         )
 
-    try:
-        membership = WorkspaceMembership.objects.get(user=editor, workspace=workspace)
-    except WorkspaceMembership.DoesNotExist as exc:
-        raise ValueError(
-            f"User {editor} has no membership in workspace {workspace}; cannot edit an API key there."
-        ) from exc
+    scoped_workspaces: list = []
+    if new_scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+        workspace = api_key.workspace
+        if workspace is None:
+            raise ValueError("Cannot switch a multi-workspace key without a bound workspace to single_workspace.")
+        try:
+            membership = WorkspaceMembership.objects.select_related("custom_role").get(user=editor, workspace=workspace)
+        except WorkspaceMembership.DoesNotExist as exc:
+            raise ValueError(
+                f"User {editor} has no membership in workspace {workspace}; cannot edit an API key there."
+            ) from exc
+        memberships = [membership]
+        accessible_ws_ids = {workspace.id}
+    elif new_scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+        raw_ws = list(workspaces) if workspaces is not None else list(api_key.workspaces.filter(is_archived=False))
+        seen_ids: set = set()
+        for ws in raw_ws:
+            if ws.id not in seen_ids:
+                seen_ids.add(ws.id)
+                scoped_workspaces.append(ws)
+        if not scoped_workspaces:
+            raise ValueError("Select at least one workspace for a selected_workspaces API key.")
+        for ws in scoped_workspaces:
+            if ws.organization_id != org_id:
+                raise ValueError(f"Workspace {ws.id} does not belong to organization {org_id}.")
+            if ws.is_archived:
+                raise ValueError(f"Workspace {ws.name} is archived.")
+        memberships = list(
+            WorkspaceMembership.objects.select_related("custom_role").filter(
+                user=editor,
+                workspace_id__in=seen_ids,
+            )
+        )
+        by_ws = {m.workspace_id: m for m in memberships}
+        for ws in scoped_workspaces:
+            if ws.id not in by_ws:
+                raise ValueError(f"User {editor} has no membership in workspace {ws}; cannot edit an API key there.")
+        accessible_ws_ids = seen_ids
+    else:  # ALL_WORKSPACES
+        memberships = list(
+            WorkspaceMembership.objects.select_related("workspace", "custom_role").filter(
+                user=editor,
+                workspace__organization_id=org_id,
+                workspace__is_archived=False,
+            )
+        )
+        if not memberships:
+            raise ValueError(
+                f"User {editor} has no active workspace memberships in organization {org_id}; cannot edit API key."
+            )
+        accessible_ws_ids = {m.workspace_id for m in memberships}
 
-    # Accounts: non-empty, all in the key's workspace (mirrors issue_api_key).
-    sa_list = list(social_accounts)
-    if not sa_list:
-        raise ValueError("An API key must allowlist at least one connected account.")
-    for sa in sa_list:
-        if sa.workspace_id != workspace.id:
-            raise ValueError(f"SocialAccount {sa.id} does not belong to workspace {workspace.id}.")
+    sa_list = list(social_accounts or [])
+    if new_account_scope == ApiKey.AccountScope.ALLOWLIST:
+        if not sa_list:
+            raise ValueError("An API key must allowlist at least one connected account.")
+        for sa in sa_list:
+            if new_scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+                assert api_key.workspace_id is not None
+                if sa.workspace_id != api_key.workspace_id:
+                    raise ValueError(f"SocialAccount {sa.id} does not belong to workspace {api_key.workspace_id}.")
+            elif sa.workspace_id not in accessible_ws_ids:
+                raise ValueError(f"SocialAccount {sa.id} does not belong to an accessible workspace in scope.")
+    elif sa_list:
+        raise ValueError("Cannot attach social accounts to a workspace_only API key.")
 
     # Permissions: flip only within the editor's grantable set; preserve the rest.
-    editor_grantable = {k for k, v in membership.effective_permissions.items() if v and k in PERMISSION_KEYS}
+    editor_grantable: set[str] = set()
+    for m in memberships:
+        editor_grantable |= {k for k, v in m.effective_permissions.items() if v and k in PERMISSION_KEYS}
     current = set(api_key.permissions or [])
     new_permissions = (set(permissions or []) & editor_grantable) | (current - editor_grantable)
 
     with transaction.atomic():
+        api_key.scope_mode = new_scope_mode
+        api_key.account_scope = new_account_scope
         api_key.permissions = sorted(new_permissions)
         api_key.expires_at = expires_at
-        api_key.save(update_fields=["permissions", "expires_at"])  # post_save → cache bust
-        api_key.social_accounts.set(sa_list)  # m2m_changed → cache bust
+        if new_scope_mode == ApiKey.ScopeMode.ALL_WORKSPACES:
+            api_key.workspace = None
+        api_key.save(update_fields=["scope_mode", "account_scope", "workspace", "permissions", "expires_at"])
+        if new_scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+            api_key.workspaces.set(scoped_workspaces)
+        else:
+            api_key.workspaces.clear()
+        api_key.social_accounts.set(sa_list)
+    invalidate_api_key_cache(api_key)
     return api_key
 
 
@@ -349,8 +501,8 @@ def verify_token(raw: str) -> ApiKey | None:
     if api_key is None:
         try:
             api_key = (
-                ApiKey.objects.select_related("workspace", "issued_by")
-                .prefetch_related("social_accounts")
+                ApiKey.objects.select_related("organization", "workspace", "issued_by")
+                .prefetch_related("social_accounts", "workspaces")
                 .get(lookup_prefix=parsed.lookup_prefix)
             )
         except ApiKey.DoesNotExist:
@@ -384,22 +536,46 @@ def verify_token(raw: str) -> ApiKey | None:
 
 
 def _issuer_still_authorized(api_key: ApiKey) -> bool:
-    """True iff ``api_key.issued_by`` still has a WorkspaceMembership in the
-    key's workspace.
+    """True iff ``api_key.issued_by`` still belongs to the org and holds at least
+    one live ``WorkspaceMembership`` inside the key's workspace scope.
 
     Returns False when the issuer was deleted (FK set to NULL by
-    ``on_delete=SET_NULL``) or when their workspace membership has been
-    removed. Demotion within the workspace is handled separately by the
-    per-request permission intersection in the Ninja auth class — this
-    function only gates *any* access at all.
+    ``on_delete=SET_NULL``), removed from the organization, or removed from
+    every workspace this key can reach.
     """
-    from apps.members.models import WorkspaceMembership
+    from apps.members.models import OrgMembership, WorkspaceMembership
 
     if api_key.issued_by_id is None:
         return False
+
+    org_id = api_key.organization_id or (api_key.workspace.organization_id if api_key.workspace else None)
+    if org_id is None:
+        return False
+    if not OrgMembership.objects.filter(user_id=api_key.issued_by_id, organization_id=org_id).exists():
+        return False
+
+    if api_key.scope_mode == ApiKey.ScopeMode.SINGLE_WORKSPACE:
+        if api_key.workspace_id is None:
+            return False
+        return WorkspaceMembership.objects.filter(
+            user_id=api_key.issued_by_id,
+            workspace_id=api_key.workspace_id,
+        ).exists()
+
+    if api_key.scope_mode == ApiKey.ScopeMode.SELECTED_WORKSPACES:
+        ws_ids = [w.id for w in api_key.workspaces.all() if not w.is_archived and w.organization_id == org_id]
+        if not ws_ids:
+            return False
+        return WorkspaceMembership.objects.filter(
+            user_id=api_key.issued_by_id,
+            workspace_id__in=ws_ids,
+        ).exists()
+
+    # ALL_WORKSPACES
     return WorkspaceMembership.objects.filter(
         user_id=api_key.issued_by_id,
-        workspace_id=api_key.workspace_id,
+        workspace__organization_id=org_id,
+        workspace__is_archived=False,
     ).exists()
 
 

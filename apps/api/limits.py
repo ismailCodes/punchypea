@@ -25,6 +25,7 @@ on ``tier`` without parsing free text.
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 from django.conf import settings
 from django.core.cache import cache as _cache
@@ -212,8 +213,13 @@ def _ratelimit_key_apikey_reads(_group: str, request: HttpRequest) -> str:
 
 
 def _ratelimit_key_workspace_writes(_group: str, request: HttpRequest) -> str:
-    api_key: ApiKey = request.auth  # type: ignore[attr-defined]
-    return f"ws:{api_key.workspace_id}:w"
+    ws = getattr(request, "workspace", None)
+    if ws is not None:
+        return f"ws:{ws.id}:w"
+    api_key: Any = request.auth  # type: ignore[attr-defined]
+    if getattr(api_key, "workspace_id", None) is not None:
+        return f"ws:{api_key.workspace_id}:w"
+    return f"org:{getattr(api_key, 'organization_id', 'none')}:w"
 
 
 def _override_or(api_key: ApiKey, attr: str, default: str) -> str:

@@ -1,24 +1,55 @@
 {% extends "layouts/settings.html" %}
-{% block title %}API Keys - Settings - {{ brand.name }}{% endblock %}
+{% load static %}
+{% block title %}MCP &amp; AI Studio · API Keys - Settings - {{ brand.name }}{% endblock %}
 {% block content %}
-<div x-data="{ showIssueModal: false, showRevealModal: {% if reveal_token %}true{% else %}false{% endif %} }">
-    <div class="flex items-start justify-between mb-8 gap-6">
-        <div>
-            <h2 class="text-xl font-semibold" style="color: var(--text-primary);">API Keys</h2>
-            <p class="text-sm mt-1 max-w-xl" style="color: var(--text-tertiary);">
-                Used by AI agents and external scripts to act in your workspaces.
-                Each key can be scoped to one workspace and an explicit list of social accounts.
-            </p>
+<div x-data="{ showIssueModal: false, showRevealModal: {% if reveal_token %}true{% else %}false{% endif %}, activeTab: 'credentials' }">
+
+    {# ---- Executive Studio Header + Metrics ---- #}
+    <div class="rounded-2xl p-6 mb-6" style="background: linear-gradient(135deg, rgba(79,70,229,0.06) 0%, rgba(16,185,129,0.05) 100%); border: 1px solid var(--border);">
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-5">
+            <div>
+                <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 mb-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    MCP 2025-03-26 · Multi-Workspace Ready
+                </div>
+                <h2 class="text-xl font-semibold" style="color: var(--text-primary);">MCP &amp; AI Studio · API Keys</h2>
+                <p class="text-sm mt-1 max-w-2xl" style="color: var(--text-secondary);">
+                    Connect Claude, Cursor, Codex, Antigravity, or custom automation across one, selected, or all accessible workspaces — including Visual Canvas boards, Shot Inspiration, Ideas, Calendar, Approvals, and 0-channel workspaces.
+                </p>
+            </div>
+            <button type="button"
+                    @click="showIssueModal = true"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-full hover:bg-indigo-700 transition-all duration-150 cursor-pointer whitespace-nowrap shadow-sm self-start">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                Issue new key
+            </button>
         </div>
-        <button type="button"
-                @click="showIssueModal = true"
-                class="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 rounded-full hover:bg-indigo-100 hover:border-indigo-300 active:bg-indigo-100 transition-all duration-150 cursor-pointer whitespace-nowrap">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-            Issue new key
-        </button>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
+            <div class="rounded-xl px-3.5 py-2.5" style="background: var(--surface-0); border: 1px solid var(--border);">
+                <div class="text-[11px] uppercase tracking-wider font-medium" style="color: var(--text-tertiary);">MCP Tools</div>
+                <div class="text-lg font-semibold mt-0.5" style="color: var(--text-primary);">{{ studio.tool_count }}</div>
+                <div class="text-[11px]" style="color: var(--text-tertiary);">{{ studio.read_tool_count }} read · {{ studio.write_tool_count }} actions</div>
+            </div>
+            <div class="rounded-xl px-3.5 py-2.5" style="background: var(--surface-0); border: 1px solid var(--border);">
+                <div class="text-[11px] uppercase tracking-wider font-medium" style="color: var(--text-tertiary);">Resources &amp; Prompts</div>
+                <div class="text-lg font-semibold mt-0.5" style="color: var(--text-primary);">{{ studio.resource_count }}+{{ studio.template_count }} / {{ studio.prompt_count }}</div>
+                <div class="text-[11px]" style="color: var(--text-tertiary);">Live URIs + workflow briefs</div>
+            </div>
+            <div class="rounded-xl px-3.5 py-2.5" style="background: var(--surface-0); border: 1px solid var(--border);">
+                <div class="text-[11px] uppercase tracking-wider font-medium" style="color: var(--text-tertiary);">Workspaces</div>
+                <div class="text-lg font-semibold mt-0.5" style="color: var(--text-primary);">{{ studio.workspace_count }}</div>
+                <div class="text-[11px]" style="color: var(--text-tertiary);">{{ studio.zero_account_workspaces }} workspace-data only</div>
+            </div>
+            <div class="rounded-xl px-3.5 py-2.5" style="background: var(--surface-0); border: 1px solid var(--border);">
+                <div class="text-[11px] uppercase tracking-wider font-medium" style="color: var(--text-tertiary);">Auth &amp; Security</div>
+                <div class="text-lg font-semibold mt-0.5 text-emerald-700">OAuth 2.1 + Key</div>
+                <div class="text-[11px]" style="color: var(--text-tertiary);">Live RBAC intersection</div>
+            </div>
+        </div>
     </div>
 
-    {# Flash messages — success / error from the issue + revoke flows. #}
+    {# Flash messages #}
     {% if messages %}
     <div class="mb-6 space-y-2">
         {% for message in messages %}
@@ -32,50 +63,344 @@
     </div>
     {% endif %}
 
-    {% if revoked_count %}
-    <div class="flex justify-end mb-3 text-xs">
-        {% if show_all %}
-        <a href="{% url 'api_keys:list' %}" style="color: var(--text-tertiary);">Hide revoked keys</a>
-        {% else %}
-        <a href="?show=all" style="color: var(--text-tertiary);">Show {{ revoked_count }} revoked</a>
-        {% endif %}
+    {# ---- Studio Navigation Tabs ---- #}
+    <div class="flex flex-wrap items-center gap-2 mb-6 border-b pb-3" style="border-color: var(--border);">
+        <button type="button" @click="activeTab = 'credentials'" data-studio-tab="credentials"
+                :class="activeTab === 'credentials' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'"
+                class="px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors cursor-pointer"
+                style="border-color: var(--border);">
+            Credentials &amp; OAuth 2.1
+        </button>
+        <button type="button" @click="activeTab = 'configs'" data-studio-tab="configs"
+                :class="activeTab === 'configs' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'"
+                class="px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors cursor-pointer"
+                style="border-color: var(--border);">
+            1-Click Client Configs
+        </button>
+        <button type="button" @click="activeTab = 'explorer'" data-studio-tab="explorer"
+                :class="activeTab === 'explorer' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'"
+                class="px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors cursor-pointer"
+                style="border-color: var(--border);">
+            Tools, Resources &amp; Prompts ({{ studio.tool_count }})
+        </button>
+        <button type="button" @click="activeTab = 'sandbox'" data-studio-tab="sandbox"
+                :class="activeTab === 'sandbox' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'"
+                class="px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors cursor-pointer"
+                style="border-color: var(--border);">
+            Live Read-Only Sandbox
+        </button>
     </div>
-    {% endif %}
 
-    {% if rows %}
-    <div style="background: var(--surface-0); border: 1px solid var(--border); border-radius: var(--radius-xl);">
-        {% for row in rows %}
-        <div class="px-6 py-4{% if not forloop.last %} border-b" style="border-bottom: 1px solid var(--border);"{% else %}"{% endif %}>
-            {% include "api_keys/_key_row.html" with row=row %}
+    {# ==== TAB 1: Credentials & OAuth 2.1 ==== #}
+    <div x-show="activeTab === 'credentials'" class="space-y-6">
+        <div class="rounded-xl p-5" style="background: var(--surface-0); border: 1px solid var(--border);">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                <div>
+                    <h3 class="text-sm font-semibold" style="color: var(--text-primary);">OAuth 2.1 Dynamic Registration &amp; MCP Transport</h3>
+                    <p class="text-xs mt-0.5" style="color: var(--text-tertiary);">
+                        OAuth 2.1 clients automatically resolve all workspaces you belong to, governed live by your workspace roles.
+                    </p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 self-start">
+                    PKCE S256 + DCR Enabled
+                </span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg" style="background: var(--surface-1); border: 1px solid var(--border);">
+                    <div class="min-w-0">
+                        <div class="text-[10px] uppercase tracking-wide font-semibold" style="color: var(--text-tertiary);">Streamable HTTP MCP Endpoint</div>
+                        <code id="mcp-endpoint-url" class="font-mono break-all" style="color: var(--text-primary);">{{ studio.mcp_url }}</code>
+                    </div>
+                    <button type="button" data-copy-target="mcp-endpoint-url"
+                            class="px-2 py-1 text-[11px] font-medium rounded bg-white border cursor-pointer hover:bg-slate-50"
+                            style="border-color: var(--border); color: var(--text-secondary);">Copy</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg" style="background: var(--surface-1); border: 1px solid var(--border);">
+                    <div class="min-w-0">
+                        <div class="text-[10px] uppercase tracking-wide font-semibold" style="color: var(--text-tertiary);">OAuth Protected Resource Metadata</div>
+                        <code id="oauth-meta-url" class="font-mono break-all" style="color: var(--text-primary);">{{ studio.oauth_resource_url }}</code>
+                    </div>
+                    <button type="button" data-copy-target="oauth-meta-url"
+                            class="px-2 py-1 text-[11px] font-medium rounded bg-white border cursor-pointer hover:bg-slate-50"
+                            style="border-color: var(--border); color: var(--text-secondary);">Copy</button>
+                </div>
+            </div>
         </div>
-        {% endfor %}
-    </div>
-    {% else %}
-    <div class="px-6 py-12 text-center rounded-xl" style="background: var(--surface-0); border: 1px solid var(--border);">
-        {% if revoked_count and not show_all %}
-        <p class="text-sm" style="color: var(--text-tertiary);">No active API keys.</p>
-        <p class="text-xs mt-2" style="color: var(--text-tertiary);">
-            <a href="?show=all" style="color: var(--text-secondary); text-decoration: underline;">Show {{ revoked_count }} revoked</a>
-            or click <strong>Issue new key</strong> to mint a new one.
-        </p>
+
+        {% if revoked_count %}
+        <div class="flex justify-end text-xs">
+            {% if show_all %}
+            <a href="{% url 'api_keys:list' %}" style="color: var(--text-tertiary);">Hide revoked keys</a>
+            {% else %}
+            <a href="?show=all" style="color: var(--text-tertiary);">Show {{ revoked_count }} revoked</a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if rows %}
+        <div style="background: var(--surface-0); border: 1px solid var(--border); border-radius: var(--radius-xl);">
+            {% for row in rows %}
+            <div class="px-6 py-4{% if not forloop.last %} border-b" style="border-bottom: 1px solid var(--border);"{% else %}"{% endif %}>
+                {% include "api_keys/_key_row.html" with row=row %}
+            </div>
+            {% endfor %}
+        </div>
         {% else %}
-        <p class="text-sm" style="color: var(--text-tertiary);">No API keys issued yet.</p>
-        <p class="text-xs mt-2" style="color: var(--text-tertiary);">
-            Click <strong>Issue new key</strong> to mint one for an agent.
-        </p>
+        <div class="px-6 py-12 text-center rounded-xl" style="background: var(--surface-0); border: 1px solid var(--border);">
+            {% if revoked_count and not show_all %}
+            <p class="text-sm" style="color: var(--text-tertiary);">No active API keys.</p>
+            <p class="text-xs mt-2" style="color: var(--text-tertiary);">
+                <a href="?show=all" style="color: var(--text-secondary); text-decoration: underline;">Show {{ revoked_count }} revoked</a>
+                or click <strong>Issue new key</strong> to mint a new one.
+            </p>
+            {% else %}
+            <p class="text-sm" style="color: var(--text-tertiary);">No API keys issued yet.</p>
+            <p class="text-xs mt-2" style="color: var(--text-tertiary);">
+                Click <strong>Issue new key</strong> to mint a scoped key for an agent or workspace pipeline.
+            </p>
+            {% endif %}
+        </div>
         {% endif %}
     </div>
-    {% endif %}
 
-    {# ---- Issuance modal ---------------------------------------------- #}
+    {# ==== TAB 2: 1-Click Client Configs ==== #}
+    <div x-show="activeTab === 'configs'" x-cloak class="rounded-xl p-6 space-y-5" style="background: var(--surface-0); border: 1px solid var(--border);">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h3 class="text-base font-semibold" style="color: var(--text-primary);">MCP Client Configuration Generator</h3>
+                <p class="text-xs mt-1" style="color: var(--text-tertiary);">
+                    Copy ready-to-run configs for Claude Desktop, Claude Code, Cursor, OpenAI Codex, or Antigravity.
+                </p>
+            </div>
+            <div class="inline-flex rounded-full p-0.5" style="background: var(--surface-1); border: 1px solid var(--border);">
+                <button type="button" data-config-auth="oauth"
+                        class="px-3 py-1 text-xs font-medium rounded-full cursor-pointer transition-colors">
+                    OAuth 2.1 (Recommended)
+                </button>
+                <button type="button" data-config-auth="apikey"
+                        class="px-3 py-1 text-xs font-medium rounded-full cursor-pointer transition-colors">
+                    API Key Bearer
+                </button>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+            <button type="button" data-config-client="claude_desktop" class="px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer" style="border-color: var(--border);">Claude Desktop</button>
+            <button type="button" data-config-client="claude_code" class="px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer" style="border-color: var(--border);">Claude Code CLI</button>
+            <button type="button" data-config-client="cursor" class="px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer" style="border-color: var(--border);">Cursor</button>
+            <button type="button" data-config-client="codex" class="px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer" style="border-color: var(--border);">Codex</button>
+            <button type="button" data-config-client="antigravity" class="px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer" style="border-color: var(--border);">Antigravity</button>
+        </div>
+
+        <div id="mcp-config-token-wrap" class="hidden">
+            <label for="mcp-config-token-input" class="block text-xs font-medium mb-1" style="color: var(--text-secondary);">
+                API Key token (optional — stays strictly in browser memory)
+            </label>
+            <input type="text" id="mcp-config-token-input" autocomplete="off"
+                   placeholder="Paste your Studio API key token here"
+                   class="w-full max-w-lg px-3 py-1.5 text-xs font-mono rounded-lg"
+                   style="background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);">
+        </div>
+
+        <div class="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950 text-slate-100">
+            <div class="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-800 text-[11px] text-slate-400">
+                <span>Generated MCP config snippet</span>
+                <button type="button" data-copy-target="mcp-config-output"
+                        class="px-2.5 py-1 rounded bg-indigo-600 text-white font-medium cursor-pointer hover:bg-indigo-500">
+                    Copy config
+                </button>
+            </div>
+            <pre id="mcp-config-output" class="p-4 text-xs font-mono overflow-x-auto leading-relaxed"></pre>
+        </div>
+    </div>
+
+    {# ==== TAB 3: Interactive Tool / Resource / Prompt Explorer ==== #}
+    <div x-show="activeTab === 'explorer'" x-cloak class="space-y-6">
+        <div class="rounded-xl p-5" style="background: var(--surface-0); border: 1px solid var(--border);">
+            <div class="flex flex-col md:flex-row gap-3 mb-4">
+                <input type="search" id="mcp-explorer-search" placeholder="Filter tools by name, workflow, or description..."
+                       class="flex-1 px-3 py-2 text-sm rounded-lg"
+                       style="background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);">
+                <select id="mcp-explorer-category" class="px-3 py-2 text-sm rounded-lg"
+                        style="background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);">
+                    <option value="all">All categories ({{ studio.tool_count }})</option>
+                    {% for cat in studio.categories %}
+                    <option value="{{ cat.slug }}">{{ cat.label }} ({{ cat.count }})</option>
+                    {% endfor %}
+                </select>
+                <select id="mcp-explorer-access" class="px-3 py-2 text-sm rounded-lg"
+                        style="background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);">
+                    <option value="all">All access levels</option>
+                    <option value="read">Read-only</option>
+                    <option value="write">Mutations</option>
+                    <option value="destructive">Destructive</option>
+                </select>
+            </div>
+            <div id="mcp-explorer-match-count" class="text-xs mb-4" style="color: var(--text-tertiary);"></div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-7 space-y-2 max-h-[540px] overflow-y-auto pr-1">
+                    {% for cat in studio.categories %}
+                        {% for t in cat.tools %}
+                        <button type="button"
+                                data-tool-card
+                                data-tool-name="{{ t.name }}"
+                                data-tool-category="{{ t.category }}"
+                                data-tool-readonly="{% if t.read_only %}true{% else %}false{% endif %}"
+                                data-tool-destructive="{% if t.destructive %}true{% else %}false{% endif %}"
+                                data-tool-search="{{ t.name }} {{ t.title }} {{ t.category_label }} {{ t.description }}"
+                                class="w-full text-left p-3 rounded-xl transition-all cursor-pointer hover:bg-slate-50"
+                                style="border: 1px solid var(--border); background: var(--surface-0);">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-mono text-xs font-semibold" style="color: var(--text-primary);">{{ t.name }}</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="px-1.5 py-0.5 text-[10px] rounded bg-slate-100 text-slate-600">{{ cat.label }}</span>
+                                    {% if t.read_only %}
+                                    <span class="px-1.5 py-0.5 text-[10px] rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Read</span>
+                                    {% elif t.destructive %}
+                                    <span class="px-1.5 py-0.5 text-[10px] rounded bg-rose-50 text-rose-700 border border-rose-200">Destructive</span>
+                                    {% else %}
+                                    <span class="px-1.5 py-0.5 text-[10px] rounded bg-indigo-50 text-indigo-700 border border-indigo-200">Write</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <p class="text-xs mt-1 line-clamp-2" style="color: var(--text-tertiary);">{{ t.description }}</p>
+                        </button>
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+
+                <div class="lg:col-span-5 rounded-xl p-4 h-fit sticky top-4 space-y-3" style="background: var(--surface-1); border: 1px solid var(--border);">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div id="mcp-inspector-title" class="font-mono text-sm font-semibold" style="color: var(--text-primary);"></div>
+                            <div id="mcp-inspector-meta" class="text-[11px] mt-0.5" style="color: var(--text-tertiary);"></div>
+                        </div>
+                        <button type="button" id="mcp-inspector-try"
+                                class="px-2.5 py-1 text-[11px] font-semibold rounded-full bg-indigo-600 text-white cursor-pointer hover:bg-indigo-700 whitespace-nowrap">
+                            Try in Sandbox
+                        </button>
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wide font-semibold mb-1" style="color: var(--text-tertiary);">Example AI Prompt</div>
+                        <p id="mcp-inspector-prompt" class="text-xs italic px-2.5 py-2 rounded-lg" style="background: var(--surface-0); border: 1px solid var(--border); color: var(--text-secondary);"></p>
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wide font-semibold mb-1" style="color: var(--text-tertiary);">JSON Input Schema</div>
+                        <pre id="mcp-inspector-schema" class="p-3 rounded-lg bg-slate-950 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-80"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="rounded-xl p-5" style="background: var(--surface-0); border: 1px solid var(--border);">
+                <h4 class="text-sm font-semibold mb-3" style="color: var(--text-primary);">MCP Resources &amp; URI Templates</h4>
+                <div class="space-y-2 text-xs">
+                    {% for r in studio.resources.static %}
+                    <div class="p-2.5 rounded-lg" style="background: var(--surface-1); border: 1px solid var(--border);">
+                        <div class="font-mono font-semibold text-indigo-700">{{ r.uri }}</div>
+                        <div class="mt-0.5" style="color: var(--text-tertiary);">{{ r.description }}</div>
+                    </div>
+                    {% endfor %}
+                    {% for rt in studio.resources.templates %}
+                    <div class="p-2.5 rounded-lg" style="background: var(--surface-0); border: 1px dashed var(--border);">
+                        <div class="font-mono font-semibold" style="color: var(--text-primary);">{{ rt.uriTemplate }}</div>
+                        <div class="mt-0.5" style="color: var(--text-tertiary);">{{ rt.description }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="rounded-xl p-5" style="background: var(--surface-0); border: 1px solid var(--border);">
+                <h4 class="text-sm font-semibold mb-3" style="color: var(--text-primary);">Built-In Workflow Prompts ({{ studio.prompt_count }})</h4>
+                <div class="space-y-2 text-xs">
+                    {% for p in studio.prompts %}
+                    <div class="p-3 rounded-lg" style="background: var(--surface-1); border: 1px solid var(--border);">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono font-semibold" style="color: var(--text-primary);">{{ p.name }}</span>
+                            <button type="button"
+                                    data-copy-value="{{ p.description }}"
+                                    class="px-2 py-0.5 text-[10px] rounded bg-white border cursor-pointer"
+                                    style="border-color: var(--border); color: var(--text-secondary);">Copy brief</button>
+                        </div>
+                        <p class="mt-1" style="color: var(--text-secondary);">{{ p.description }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ==== TAB 4: Live Read-Only Sandbox ==== #}
+    <div x-show="activeTab === 'sandbox'" x-cloak class="rounded-xl p-6 space-y-4" style="background: var(--surface-0); border: 1px solid var(--border);">
+        <div>
+            <h3 class="text-base font-semibold" style="color: var(--text-primary);">Live Read-Only MCP Sandbox</h3>
+            <p class="text-xs mt-1" style="color: var(--text-tertiary);">
+                Safely test read-only tools and MCP resources using your own live workspace memberships inside this organization. Mutating tools are strictly blocked here.
+            </p>
+        </div>
+
+        <form id="mcp-sandbox-form" data-sandbox-url="{% url 'api_keys:sandbox' %}" class="space-y-4">
+            {% csrf_token %}
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label for="mcp-sandbox-mode" class="block text-xs font-semibold mb-1" style="color: var(--text-secondary);">Invocation type</label>
+                    <select id="mcp-sandbox-mode" class="w-full px-3 py-2 text-xs rounded-lg"
+                            style="background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);">
+                        <option value="tool">tools/call (Read-only)</option>
+                        <option value="resource">resources/read</option>
+                    </select>
+                </div>
+                <div id="mcp-sandbox-tool-wrap" class="md:col-span-2">
+                    <label for="mcp-sandbox-tool" class="block text-xs font-semibold mb-1" style="color: var(--text-secondary);">Read-only MCP tool</label>
+                    <select id="mcp-sandbox-tool" class="w-full px-3 py-2 text-xs font-mono rounded-lg"
+                            style="background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);">
+                        {% for rt in studio_payload.readOnlyTools %}
+                        <option value="{{ rt.name }}">{{ rt.name }} ({{ rt.category }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div id="mcp-sandbox-resource-wrap" class="md:col-span-2 hidden">
+                    <label for="mcp-sandbox-resource" class="block text-xs font-semibold mb-1" style="color: var(--text-secondary);">Resource URI</label>
+                    <select id="mcp-sandbox-resource" class="w-full px-3 py-2 text-xs font-mono rounded-lg"
+                            style="background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);">
+                        {% for res in studio.resources.static %}
+                        <option value="{{ res.uri }}">{{ res.uri }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label for="mcp-sandbox-args" class="block text-xs font-semibold mb-1" style="color: var(--text-secondary);">JSON Arguments</label>
+                <textarea id="mcp-sandbox-args" rows="4" class="w-full px-3 py-2 text-xs font-mono rounded-lg"
+                          style="background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);">{
+  "include_counts": true
+}</textarea>
+            </div>
+
+            <div class="flex items-center justify-between gap-3">
+                <span id="mcp-sandbox-status" class="text-xs font-mono" style="color: var(--text-tertiary);">Ready</span>
+                <button type="submit" id="mcp-sandbox-run"
+                        class="px-4 py-2 text-xs font-semibold rounded-full bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">
+                    Run read-only probe
+                </button>
+            </div>
+        </form>
+
+        <pre id="mcp-sandbox-output" class="p-4 rounded-xl bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto max-h-96 leading-relaxed">{}</pre>
+    </div>
+
+    {# ---- Modals ---- #}
     {% include "api_keys/_issue_modal.html" %}
 
-    {% comment %}
-    One-time token reveal modal (rendered server-side when a key
-    was just issued; ``showRevealModal`` is initialised above).
-    {% endcomment %}
     {% if reveal_token %}
-        {% include "api_keys/_token_reveal.html" with token=reveal_token key_name=reveal_key_name %}
+        {% include "api_keys/_token_reveal.html" with token=reveal_token key_name=reveal_key_name scope_summary=reveal_scope_summary %}
     {% endif %}
 </div>
+{{ studio_payload|json_script:"mcp-studio-data" }}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'api_keys/mcp_studio.js' %}" defer></script>
 {% endblock %}

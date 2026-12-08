@@ -86,6 +86,18 @@ def _invalidate_on_social_accounts_change(sender, instance, action, pk_set, **_)
         return
 
 
+@receiver(m2m_changed, sender=ApiKey.workspaces.through)
+def _invalidate_on_workspaces_change(sender, instance, action, pk_set, **_):
+    """Bust the cached row whenever an ApiKey's explicit workspace allowlist changes."""
+    if isinstance(instance, ApiKey):
+        if action in {"post_add", "post_remove", "post_clear"}:
+            invalidate_api_key_cache(instance)
+        return
+    if action in {"post_add", "post_remove"} and pk_set:
+        for ak in ApiKey.objects.filter(pk__in=pk_set).only("lookup_prefix"):
+            invalidate_api_key_cache(ak)
+
+
 @receiver(post_save, sender=ApiKey)
 def _invalidate_on_apikey_save(sender, instance, created, **_):
     """Bust the cached row whenever an ``ApiKey`` row is saved.

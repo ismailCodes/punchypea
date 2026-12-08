@@ -1,15 +1,12 @@
-"""MCP tool registry.
+"""MCP tool registry with MCP 2025-03-26 tool annotations and catalog metadata.
 
 Each ``Tool`` bundles the protocol metadata a client needs to discover
-and invoke the tool (name, description, JSON-schema'd input) with the
-server-side handler that actually does the work. Handlers receive a
-context dict containing the authenticated ``api_key``, the resolved
-``workspace``, and the membership shim so they can re-check
-permissions exactly the way REST routes do.
+and invoke the tool (name, description, JSON-schema'd input, annotations)
+with the server-side handler.
 
-Tools are registered at import time from ``apps.mcp.handlers``; the
-app's ``ready()`` hook forces that import so the catalog is always
-complete by the time the transport starts serving.
+Tools are registered at import time from ``apps.mcp.handlers`` (and its
+domain submodules); the app's ``ready()`` hook forces that import so the
+catalog is always complete by the time the transport starts serving.
 """
 
 from __future__ import annotations
@@ -29,13 +26,27 @@ class Tool:
     # ``apps.api.middleware._keeps_audit_row``). Defaults to False so a new
     # tool keeps its audit trail until someone decides it doesn't need one.
     read_only: bool = False
+    category: str = "general"
+    title: str = ""
+    destructive: bool = False
+    idempotent: bool = False
+    open_world: bool = False
+    required_permissions: tuple[str, ...] = ()
+    example_prompt: str = ""
 
     def to_mcp_dict(self) -> dict:
-        """Wire shape returned by ``tools/list`` per the MCP spec."""
+        """Wire shape returned by ``tools/list`` per the MCP 2025-03-26 spec."""
         return {
             "name": self.name,
             "description": self.description,
             "inputSchema": self.input_schema,
+            "annotations": {
+                "title": self.title or self.name.replace("_", " ").title(),
+                "readOnlyHint": self.read_only,
+                "destructiveHint": self.destructive,
+                "idempotentHint": self.idempotent,
+                "openWorldHint": self.open_world,
+            },
         }
 
 

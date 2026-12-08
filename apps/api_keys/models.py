@@ -17,14 +17,20 @@ class ApiKey(models.Model):
     """A scoped bearer credential used by external agents.
 
     Scoping:
-      * One ``workspace`` — the key can only act on resources in this workspace
-      * M2M to ``SocialAccount`` — explicit allowlist of which connected
-        accounts the key may target. Defense-in-depth at request time checks
-        every account in the allowlist still belongs to ``workspace``.
+      * ``organization`` — tenant anchor; every key belongs to one org.
+      * ``scope_mode`` — ``single_workspace`` (legacy default, bound to
+        ``workspace``), ``selected_workspaces`` (explicit M2M allowlist in
+        ``workspaces``), or ``all_workspaces`` (dynamic over the issuer's live
+        non-archived workspace memberships in ``organization``).
+      * ``account_scope`` — ``allowlist`` (explicit ``social_accounts`` M2M,
+        required >= 1 for channel publishing/inbox/analytics) or
+        ``workspace_only`` (0 connected social accounts permitted for
+        workspace-data workflows like Boards, Ideas, Media, and Calendar).
       * ``permissions`` — subset of the workspace permission catalog. The
         effective permissions on each request are the intersection of this
-        list and the issuer's current ``WorkspaceMembership.effective_permissions``,
-        so demoting / removing the issuer silently shrinks the key's grants.
+        list and the issuer's current ``WorkspaceMembership.effective_permissions``
+        in the target workspace, so demoting / removing the issuer silently
+        shrinks the key's grants with no scheduled job.
 
     Token format (constructed in ``services.issue_api_key``):
 
@@ -42,16 +48,51 @@ class ApiKey(models.Model):
     compare drives the verification path.
     """
 
+    class ScopeMode(models.TextChoices):
+        SINGLE_WORKSPACE = "single_workspace", "Single workspace"
+        SELECTED_WORKSPACES = "selected_workspaces", "Selected workspaces"
+        ALL_WORKSPACES = "all_workspaces", "All accessible workspaces"
+
+    class AccountScope(models.TextChoices):
+        ALLOWLIST = "allowlist", "Selected social accounts"
+        WORKSPACE_ONLY = "workspace_only", "Workspace data only (no social accounts)"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="api_keys",
+    )
     workspace = models.ForeignKey(
         "workspaces.Workspace",
         on_delete=models.CASCADE,
         related_name="api_keys",
+        null=True,
+        blank=True,
+        help_text="Bound workspace for single_workspace keys (optional default otherwise).",
+    )
+    scope_mode = models.CharField(
+        max_length=24,
+        choices=ScopeMode.choices,
+        default=ScopeMode.SINGLE_WORKSPACE,
+        db_index=True,
+    )
+    account_scope = models.CharField(
+        max_length=24,
+        choices=AccountScope.choices,
+        default=AccountScope.ALLOWLIST,
+    )
+    workspaces = models.ManyToManyField(
+        "workspaces.Workspace",
+        blank=True,
+        related_name="scoped_api_keys",
+        help_text="Explicit workspace allowlist when scope_mode='selected_workspaces'.",
     )
     social_accounts = models.ManyToManyField(
         "social_accounts.SocialAccount",
+        blank=True,
         related_name="api_keys",
-        help_text="Explicit allowlist of accounts this key may act on (size >= 1).",
+        help_text="Explicit allowlist of accounts this key may act on (required when account_scope='allowlist').",
     )
     issued_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -109,10 +150,20 @@ class ApiKey(models.Model):
         db_table = "api_keys_api_key"
         indexes = [
             models.Index(fields=["workspace", "revoked_at"], name="idx_apikey_ws_revoked"),
+            models.Index(fields=["organization", "revoked_at"], name="idx_apikey_org_revoked"),
         ]
 
     def __str__(self):
         return f"{self.name} ({self.lookup_prefix})"
+
+    def save(self, *args, **kwargs):
+        if self.organization_id is None and self.workspace_id is not None:
+            self.organization_id = self.workspace.organization_id
+        super().save(*args, **kwargs)
+
+    @property
+    def is_multi_workspace(self) -> bool:
+        return self.scope_mode in (self.ScopeMode.SELECTED_WORKSPACES, self.ScopeMode.ALL_WORKSPACES)
 
     @property
     def is_active(self) -> bool:

@@ -46,7 +46,7 @@ Every feature is available out of the box with no per-seat, per-channel, or per-
 | **Media library** | Org- and workspace-scoped libraries with nested folders, configurable video upload ceiling (`MEDIA_LIBRARY_MAX_VIDEO_SIZE`), auto-generated platform variants, and Unsplash search. |
 | **Client portal** | Passwordless 30-day magic-link access so clients can approve or reject posts without creating an account. |
 | **Notifications** | In-app, email, and webhook delivery with per-user preferences for every event type. |
-| **Agent API & MCP** | REST API (`/api/v1/`, including `/api/v1/ideas/*`) and MCP server (`/api/v1/mcp`) with scoped bearer tokens and OAuth 2.1 PKCE support. |
+| **Agent API & MCP AI Studio** | Multi-workspace REST API (`/api/v1/`, including `/api/v1/workspaces/` and `?workspace_id=` scoping) and full MCP `2025-03-26` server (`/api/v1/mcp` — **58 tools**, live **Resources & URI Templates**, **5 Workflow Prompts**) with single, selected, or dynamic all-workspace API keys (including 0-channel workspace-data keys), OAuth 2.1 PKCE, client config generator, interactive Explorer, and read-only Sandbox UI. See [`docs/mcp-and-tools-plan.md`](docs/mcp-and-tools-plan.md). |
 | **White-label & AGPL-3.0** | Centralized brand config (`config/brand.py`), refined Slate/Indigo/Emerald design system, per-workspace logos, and prominent AGPL-3.0 Section 13 source attribution. |
 
 ## Supported Platforms
@@ -789,8 +789,9 @@ Don't poll faster than the data changes. Studio syncs the inbox every 5 minutes 
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| `GET` | `/me` | Inspect caller scope and workspace permissions | — |
-| `GET` | `/accounts` | List connected social accounts | — |
+| `GET` | `/workspaces/` | List accessible workspaces, roles, permissions, and account counts | — |
+| `GET` | `/me` | Inspect caller scope (single, selected, or all workspaces) and live permissions | — |
+| `GET` | `/accounts` | List connected social accounts across scoped workspaces | — |
 | `POST` | `/posts` | Create a draft or scheduled post | `create_posts` (+ `publish_directly` to schedule) |
 | `GET` | `/posts/{post_id}` | Read a single post | — |
 | `PATCH` | `/posts/{post_id}` | Update draft fields | `create_posts` |
@@ -818,38 +819,30 @@ Post creation, media uploads, and inbox reply creation accept `idempotency_key` 
 
 For inbox reply creation, reuse the same key and request to replay the original response without creating or sending another reply. A failed create-and-send response is replayed too; retrieve the retained failed reply from the message thread and retry delivery via `/inbox/replies/{reply_id}/send`.
 
-### MCP Tools
+### MCP Studio (`2025-03-26`: 58 Tools, Resources & Prompts)
 
-The MCP server lives at `POST {APP_URL}/api/v1/mcp` and speaks JSON-RPC 2.0 over Streamable HTTP. It implements the standard `initialize`, `tools/list`, `tools/call`, and `ping` methods. Tools:
+The MCP server lives at `POST {APP_URL}/api/v1/mcp` and speaks JSON-RPC 2.0 over Streamable HTTP (`initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`).
 
-| Tool | Purpose | Permission |
-|---|---|---|
-| `list_accounts` | List social accounts this API key can act on | — |
-| `create_draft` | Create a draft post (caption, title, media, first comment, optional proposed publish time) | `create_posts` |
-| `schedule_post` | Create and schedule a post in one step | `create_posts` + `publish_directly` |
-| `schedule_draft` | Schedule an existing draft | `create_posts` + `publish_directly` |
-| `get_post` | Retrieve a post with aggregate status and per-platform state | — |
-| `list_posts` | List posts newest-first, with optional status filter and cursor pagination | — |
-| `cancel_post` | Revert a scheduled post back to draft | `create_posts` |
-| `search_media` | Find media assets by query, type, tags, or folder | — |
-| `get_media` | Retrieve a single media asset by ID | — |
-| `upload_media` | Upload a small base64-encoded file (≤ 1 MB raw). For larger files, use REST `POST /media`. | `upload_media` |
-| `get_account_analytics` | Channel analytics over a rolling 7–90 day window | `view_analytics` |
-| `get_post_analytics` | Per-platform metrics for a single post (safe for polling drafts) | `view_analytics` |
-| `list_inbox_messages` | List inbox items (comments, mentions, DMs, reviews) with their reply threads | `use_inbox` |
-| `get_inbox_message` | Retrieve one inbox message and its reply thread | `use_inbox` |
-| `create_reply_draft` | Draft a reply to an inbox message (saved, not sent) | `use_inbox` |
-| `update_reply_draft` | Replace the body of a draft (or failed) reply | `use_inbox` |
-| `discard_reply_draft` | Delete a draft (or failed) reply | `use_inbox` |
-| `send_reply` | Deliver a reply (`reply_id`, or `message_id` + `body` to draft-and-send) | `reply_from_inbox` |
+- **Multi-workspace & zero-channel support:** Credentials support `single_workspace`, `selected_workspaces`, and dynamic `all_workspaces` scoping, plus explicit `workspace_only` access for automating Visual Canvas, Ideas, Media, and Calendar on workspaces with `0` connected social accounts. All tools and resources intersect live `WorkspaceMembership.effective_permissions` at runtime.
+- **58 curated tools with MCP `annotations`:**
+  - **Workspaces (4):** `list_workspaces`, `get_workspace_overview`, `get_cross_workspace_agenda`, `search_workspace_content`
+  - **Visual Canvas & Shot Inspiration (15):** `list_board_templates`, `list_boards`, `get_board`, `create_board`, `update_board`, `delete_board`, `create_board_item`, `update_board_item`, `delete_board_item`, `create_board_edge`, `delete_board_edge`, `board_to_idea`, `search_shot_inspiration`, `clip_shot_to_board`, `promote_board_to_post`
+  - **Ideas & Draft Editing (9):** `list_idea_groups`, `list_ideas`, `get_idea`, `create_idea`, `update_idea`, `delete_idea`, `idea_to_board`, `convert_idea_to_post`, `update_draft`
+  - **Publishing, Accounts & Media (12):** `list_accounts`, `create_draft`, `schedule_post`, `schedule_draft`, `get_post`, `list_posts`, `cancel_post`, `search_media`, `get_media`, `upload_media`, `request_media_upload`, `finalize_media_upload`
+  - **Calendar, Queues, Approvals & Intelligence (10):** `get_calendar_agenda`, `create_calendar_event`, `list_queues`, `enqueue_post`, `list_approval_queue`, `submit_post_for_review`, `review_post`, `add_post_comment`, `get_intelligence_status`, `intelligence_analyze`
+  - **Analytics & Inbox (8):** `get_account_analytics`, `get_post_analytics`, `list_inbox_messages`, `get_inbox_message`, `create_reply_draft`, `update_reply_draft`, `discard_reply_draft`, `send_reply`
+- **Resources & Workflow Prompts:** Live `punchypea://workspaces`, `punchypea://agenda/cross-workspace`, `punchypea://shot-providers`, and per-workspace resource templates (`/overview`, `/boards/{id}`, `/boards/{id}/markdown`, `/calendar`, `/ideas`, `/intelligence`), plus 5 starter prompts (`plan_video_from_brief`, `weekly_cross_workspace_roundup`, `build_shot_moodboard`, `repurpose_top_post`, `triage_approvals_and_inbox`).
+- **Web Studio UI (`/organizations/api-keys/`):** Issue and edit single/multi-workspace keys, inspect OAuth 2.1 endpoints, copy 1-click configs (**Claude Desktop**, **Claude Code**, **Cursor**, **Codex**, **Antigravity**), browse live schemas in the interactive Explorer, and test read-only probes safely in the Sandbox.
+
+See [`docs/mcp-and-tools-plan.md`](docs/mcp-and-tools-plan.md) for the full architecture and security model.
 
 ### Connecting an MCP client
 
-The server is at `{APP_URL}/api/v1/mcp` and supports two authentication modes — pick whichever your client uses.
+The server is at `{APP_URL}/api/v1/mcp` and supports two authentication modes — pick whichever your client uses:
 
-**Claude Desktop (and other native OAuth connectors).** In Claude Desktop open **Settings → Connectors → Add custom connector**, name it, and enter the server URL `{APP_URL}/api/v1/mcp`. Claude registers itself (Dynamic Client Registration) and opens a browser to log in to PunchyPea and approve access — **no API key required**. Any user can connect; the connection acts with **their own** workspace permissions (read-only roles get the read tools, while posting/scheduling/uploading require the matching permission), operating on their last-active workspace. Requires the server to be served over a public **https** URL.
+**Claude Desktop & OAuth 2.1 connectors.** Open **Settings → Connectors → Add custom connector**, enter `{APP_URL}/api/v1/mcp`, and sign in with PKCE + Dynamic Client Registration (**no API key required**). The connection dynamically resolves every workspace you belong to, governed by your live workspace roles.
 
-**Claude Code, Cursor, custom agents (static API key).** Point the client at the same URL and send an API key as a Bearer token (`Authorization: Bearer bb_studio_...`). For Claude Code:
+**Claude Code, Cursor, Codex, Antigravity & scripts (scoped API key).** Send a `bb_studio_...` bearer token generated from **Settings → MCP & AI Studio** (which includes 1-click copyable JSON/TOML/CLI snippets). For Claude Code:
 
 ```bash
 claude mcp add --transport http punchypea {APP_URL}/api/v1/mcp \

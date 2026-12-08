@@ -1,62 +1,97 @@
 {% comment %}
-Cascade partial rendered into the issuance modal when a workspace is picked.
-Context:
-  workspace               — the selected Workspace
-  accounts                — list of connected SocialAccounts in that workspace
-  grantable_permissions   — list of (perm_key, label) the issuer can grant
+HTMX cascade partial rendered into the issuance modal once workspace scope is configured.
 {% endcomment %}
-<div>
-    <label class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">
-        Connected accounts
-    </label>
-    {% if accounts %}
-    <div class="space-y-1.5">
-        {% for sa in accounts %}
-        <label class="flex items-center gap-2 text-sm px-2 py-1.5 rounded cursor-pointer"
-               style="background: var(--surface-1, #F9FAFB); border: 1px solid var(--border);">
-            <input type="checkbox" name="social_account_ids" value="{{ sa.id }}"
-                   class="w-4 h-4">
-            <span class="font-mono text-xs" style="color: var(--text-tertiary);">{{ sa.platform }}</span>
-            <span style="color: var(--text-primary);">{{ sa.account_name }}</span>
+{% if awaiting_selection %}
+<p class="text-xs px-3 py-2.5 rounded-lg"
+   style="background: var(--surface-1, #F8FAFC); color: var(--text-tertiary); border: 1px dashed var(--border);">
+    Select one or more workspaces above to load connected accounts and your grantable permissions.
+</p>
+{% else %}
+<div x-data="{ accountScope: '{{ default_account_scope|default:'allowlist' }}' }" class="space-y-4">
+    <div>
+        <label class="block text-sm font-semibold mb-1.5" style="color: var(--text-primary);">
+            Channel &amp; workspace data policy
         </label>
-        {% endfor %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg cursor-pointer transition-colors"
+                   :class="accountScope === 'allowlist' ? 'ring-1 ring-indigo-500 bg-indigo-50/40' : ''"
+                   style="border: 1px solid var(--border); background: var(--surface-0);">
+                <input type="radio" name="account_scope" value="allowlist" x-model="accountScope" class="mt-0.5">
+                <span class="text-xs">
+                    <strong class="block" style="color: var(--text-primary);">Selected social accounts</strong>
+                    <span style="color: var(--text-tertiary);">Publish, read analytics &amp; reply to inbox on explicit channels + workspace data.</span>
+                </span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg cursor-pointer transition-colors"
+                   :class="accountScope === 'workspace_only' ? 'ring-1 ring-indigo-500 bg-indigo-50/40' : ''"
+                   style="border: 1px solid var(--border); background: var(--surface-0);">
+                <input type="radio" name="account_scope" value="workspace_only" x-model="accountScope" class="mt-0.5">
+                <span class="text-xs">
+                    <strong class="block" style="color: var(--text-primary);">Workspace data only (0 channels ok)</strong>
+                    <span style="color: var(--text-tertiary);">Visual Canvas boards, Shot Inspiration, Ideas, Media &amp; Calendar even with 0 channels.</span>
+                </span>
+            </label>
+        </div>
     </div>
-    <p class="text-xs mt-1" style="color: var(--text-tertiary);">
-        Select at least one. The key can only act on these accounts.
-    </p>
-    {% else %}
-    <p class="text-xs px-3 py-2 rounded-lg"
-       style="background: var(--warning-soft, #FEF3C7); color: var(--warning-700, #B45309);">
-        No connected accounts in this workspace. Connect one before issuing a key.
-    </p>
-    {% endif %}
-</div>
 
-<div>
-    <label class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">
-        Permissions
-    </label>
-    {% if grantable_permissions %}
-    <div class="space-y-1.5">
-        {% for perm_key, label in grantable_permissions %}
-        <label class="flex items-start gap-2 text-sm px-2 py-1.5 rounded cursor-pointer"
-               style="background: var(--surface-1, #F9FAFB); border: 1px solid var(--border);">
-            <input type="checkbox" name="permissions" value="{{ perm_key }}"
-                   class="w-4 h-4 mt-0.5">
-            <span>
-                <span class="font-mono text-xs" style="color: var(--text-tertiary);">{{ perm_key }}</span>
-                <span class="block text-xs" style="color: var(--text-secondary);">{{ label }}</span>
-            </span>
+    <div x-show="accountScope === 'allowlist'">
+        <label class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">
+            Connected accounts
         </label>
-        {% endfor %}
+        {% if accounts %}
+        <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+            {% for sa in accounts %}
+            <label class="flex items-center gap-2 text-sm px-2.5 py-1.5 rounded cursor-pointer"
+                   style="background: var(--surface-1, #F9FAFB); border: 1px solid var(--border);">
+                <input type="checkbox" name="social_account_ids" value="{{ sa.id }}"
+                       :disabled="accountScope !== 'allowlist'"
+                       class="w-4 h-4">
+                <span class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700">{{ sa.platform }}</span>
+                <span class="truncate" style="color: var(--text-primary);">{{ sa.account_name }}</span>
+                {% if scope_mode != "single_workspace" %}
+                <span class="ml-auto text-[11px] px-1.5 py-0.5 rounded" style="background: var(--surface-0); color: var(--text-tertiary); border: 1px solid var(--border);">{{ sa.workspace.name }}</span>
+                {% endif %}
+            </label>
+            {% endfor %}
+        </div>
+        <p class="text-xs mt-1" style="color: var(--text-tertiary);">
+            Select at least one channel, or switch above to <strong>Workspace data only</strong> if this scope has no connected accounts.
+        </p>
+        {% else %}
+        <p class="text-xs px-3 py-2 rounded-lg"
+           style="background: var(--warning-soft, #FEF3C7); color: var(--warning-700, #B45309);">
+            No connected social accounts in the selected workspace scope. Switch above to <strong>Workspace data only</strong> to issue a key for Visual Canvas, Ideas, Media, and Calendar!
+        </p>
+        {% endif %}
     </div>
-    <p class="text-xs mt-1" style="color: var(--text-tertiary);">
-        Only permissions you currently hold in this workspace are listed.
-    </p>
-    {% else %}
-    <p class="text-xs px-3 py-2 rounded-lg"
-       style="background: var(--warning-soft, #FEF3C7); color: var(--warning-700, #B45309);">
-        You don't hold any grantable permissions in this workspace.
-    </p>
-    {% endif %}
+
+    <div>
+        <label class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">
+            Permissions
+        </label>
+        {% if grantable_permissions %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {% for perm_key, label in grantable_permissions %}
+            <label class="flex items-start gap-2 text-sm px-2 py-1.5 rounded cursor-pointer"
+                   style="background: var(--surface-1, #F9FAFB); border: 1px solid var(--border);">
+                <input type="checkbox" name="permissions" value="{{ perm_key }}"
+                       class="w-4 h-4 mt-0.5">
+                <span>
+                    <span class="font-mono text-xs" style="color: var(--text-tertiary);">{{ perm_key }}</span>
+                    <span class="block text-xs" style="color: var(--text-secondary);">{{ label }}</span>
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+        <p class="text-xs mt-1" style="color: var(--text-tertiary);">
+            Runtime access always intersects these checkboxes with your live membership in each target workspace.
+        </p>
+        {% else %}
+        <p class="text-xs px-3 py-2 rounded-lg"
+           style="background: var(--warning-soft, #FEF3C7); color: var(--warning-700, #B45309);">
+            You don't hold any grantable permissions in the selected workspace scope.
+        </p>
+        {% endif %}
+    </div>
 </div>
+{% endif %}

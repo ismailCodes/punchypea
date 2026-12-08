@@ -19,6 +19,7 @@ from ninja.errors import HttpError
 
 from apps.api.limits import enforce_http_rate_limits
 from apps.api.middleware import log_audit_entry
+from apps.api.scoping import require_rest_workspace
 from apps.composer.column_gate import refusal
 from apps.composer.models import Idea, IdeaGroup
 
@@ -80,7 +81,8 @@ def _out(idea: Idea) -> IdeaOut:
 
 def _resolve_group(request: HttpRequest, ref: str) -> IdeaGroup:
     """Resolve a column by UUID or by case-insensitive name within the workspace."""
-    groups = IdeaGroup.objects.filter(workspace=request.workspace)  # type: ignore[attr-defined]
+    workspace = require_rest_workspace(request)
+    groups = IdeaGroup.objects.filter(workspace=workspace)
     try:
         found = groups.filter(id=uuid.UUID(ref)).first()
     except ValueError:
@@ -91,7 +93,8 @@ def _resolve_group(request: HttpRequest, ref: str) -> IdeaGroup:
 
 
 def _get_idea(request: HttpRequest, idea_id: uuid.UUID) -> Idea:
-    idea = Idea.objects.select_related("group").filter(id=idea_id, workspace=request.workspace).first()  # type: ignore[attr-defined]
+    workspace = require_rest_workspace(request)
+    idea = Idea.objects.select_related("group").filter(id=idea_id, workspace=workspace).first()
     if idea is None:
         raise HttpError(404, "Idea not found.")
     return idea
@@ -109,11 +112,8 @@ def _clean_tags(tags: list[str]) -> list[str]:
 @router.get("/groups/", response=list[IdeaGroupOut], summary="List the board's columns")
 def list_groups(request):
     enforce_http_rate_limits(request, is_write=False)
-    groups = (
-        IdeaGroup.objects.filter(workspace=request.workspace)
-        .annotate(n=Count("ideas"))
-        .order_by("position", "created_at")
-    )
+    workspace = require_rest_workspace(request)
+    groups = IdeaGroup.objects.filter(workspace=workspace).annotate(n=Count("ideas")).order_by("position", "created_at")
     log_audit_entry(request, action="idea.groups.read", target_id=None, status_code=200)
     return [IdeaGroupOut(id=g.id, name=g.name, position=g.position, ideas=g.n) for g in groups]
 
@@ -121,7 +121,8 @@ def list_groups(request):
 @router.get("/", response=list[IdeaOut], summary="List ideas, optionally by column or tag")
 def list_ideas(request, group: str | None = None, tag: str | None = None):
     enforce_http_rate_limits(request, is_write=False)
-    qs = Idea.objects.select_related("group").filter(workspace=request.workspace)
+    workspace = require_rest_workspace(request)
+    qs = Idea.objects.select_related("group").filter(workspace=workspace)
     if group:
         qs = qs.filter(group=_resolve_group(request, group))
     if tag:
@@ -141,6 +142,7 @@ def retrieve(request, idea_id: uuid.UUID):
 @router.post("/", response={201: IdeaOut}, summary="Create an idea")
 def create(request, payload: IdeaIn):
     enforce_http_rate_limits(request, is_write=True)
+    workspace = require_rest_workspace(request)
     _require_perm(request, "create_posts")
     title = payload.title.strip()
     if not title:
@@ -149,21 +151,21 @@ def create(request, payload: IdeaIn):
     if payload.group:
         group = _resolve_group(request, payload.group)
     else:
-        group = IdeaGroup.objects.filter(workspace=request.workspace).order_by("position").first()
-    blocked = refusal(payload.description or "", request.workspace.id, group.name if group else "")
+        group = IdeaGroup.objects.filter(workspace=workspace).order_by("position").first()
+    blocked = refusal(payload.description or "", workspace.id, group.name if group else "")
     if blocked:
         raise HttpError(409, blocked)
     api_key = getattr(request, "api_key", None)
     author = getattr(api_key, "issued_by", None) or getattr(request, "oauth_user", None)
     with transaction.atomic():
         idea = Idea.objects.create(
-            workspace=request.workspace,
+            workspace=workspace,
             author=author,
             title=title[:255],
             description=payload.description,
             tags=_clean_tags(payload.tags),
             group=group,
-            position=_end_of(request.workspace, group),
+            position=_end_of(workspace, group),
         )
     log_audit_entry(request, action="idea.create", target_id=idea.id, status_code=201)
     return Status(201, _out(_get_idea(request, idea.id)))
@@ -172,6 +174,7 @@ def create(request, payload: IdeaIn):
 @router.patch("/{idea_id}", response=IdeaOut, summary="Update an idea or move it to another column")
 def update(request, idea_id: uuid.UUID, payload: IdeaPatch):
     enforce_http_rate_limits(request, is_write=True)
+    workspace = require_rest_workspace(request)
     _require_perm(request, "create_posts")
     with transaction.atomic():
         idea = _get_idea(request, idea_id)
@@ -186,11 +189,11 @@ def update(request, idea_id: uuid.UUID, payload: IdeaPatch):
         if payload.group is not None:
             group = _resolve_group(request, payload.group)
             if group.id != idea.group_id:
-                blocked = refusal(idea.description, request.workspace.id, group.name)
+                blocked = refusal(idea.description, workspace.id, group.name)
                 if blocked:
                     raise HttpError(409, blocked)
                 idea.group = group
-                idea.position = _end_of(request.workspace, group)
+                idea.position = _end_of(workspace, group)
         idea.save()
     log_audit_entry(request, action="idea.update", target_id=idea.id, status_code=200)
     return _out(_get_idea(request, idea.id))

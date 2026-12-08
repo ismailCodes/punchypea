@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
 from django.db import transaction
@@ -609,7 +610,12 @@ def export_board_snapshot(board: Board) -> dict[str, Any]:
 
 
 @transaction.atomic
-def promote_board_to_post(*, board: Board, user) -> Post:
+def promote_board_to_post(
+    *,
+    board: Board,
+    user,
+    social_accounts: Iterable[SocialAccount] | None = None,
+) -> Post:
     """Compile notes, shot checklist items, and media assets from a Board into a draft Post."""
     workspace = board.workspace
     items = list(
@@ -687,13 +693,16 @@ def promote_board_to_post(*, board: Board, user) -> Post:
             [PostMedia(post=post, media_asset_id=aid, position=idx) for idx, aid in enumerate(ordered_asset_ids)]
         )
 
-    connected_accounts = list(
-        SocialAccount.objects.for_workspace(workspace.id)
-        .filter(connection_status=SocialAccount.ConnectionStatus.CONNECTED)
-        .order_by("platform", "account_name", "id")
-    )
-    if connected_accounts:
-        PlatformPost.objects.bulk_create([PlatformPost(post=post, social_account=acc) for acc in connected_accounts])
+    if social_accounts is None:
+        target_accounts = list(
+            SocialAccount.objects.for_workspace(workspace.id)
+            .filter(connection_status=SocialAccount.ConnectionStatus.CONNECTED)
+            .order_by("platform", "account_name", "id")
+        )
+    else:
+        target_accounts = list(social_accounts)
+    if target_accounts:
+        PlatformPost.objects.bulk_create([PlatformPost(post=post, social_account=acc) for acc in target_accounts])
 
     if board.idea and not board.idea.post_id:
         board.idea.post = post

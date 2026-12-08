@@ -39,6 +39,7 @@ from apps.api.schemas import (
     ScheduleRequest,
     UpdatePostRequest,
 )
+from apps.api.scoping import require_rest_workspace
 from apps.composer.models import Post
 from apps.composer.services import (
     create_post,
@@ -70,14 +71,12 @@ def _require_perm(request: HttpRequest, key: str) -> None:
 
 
 def _resolve_account(request: HttpRequest, social_account_id: uuid.UUID) -> SocialAccount:
-    """Resolve the target account and verify it is in the key's allowlist.
-
-    Defence against confused-deputy attacks: even though the bearer is
-    valid, the caller may only act on accounts the issuer explicitly
-    listed at issuance time.
+    """Resolve the target account and verify it is in the key's allowlist
+    for the active target workspace.
     """
+    workspace = require_rest_workspace(request)
     api_key = request.api_key  # type: ignore[attr-defined]  # set by ApiKeyAuth
-    allowlist_ids = {sa.id for sa in api_key.social_accounts.all()}
+    allowlist_ids = {sa.id for sa in api_key.social_accounts.all() if sa.workspace_id == workspace.id}
     if social_account_id not in allowlist_ids:
         raise HttpError(403, "SocialAccount is not in this key's allowlist.")
     return SocialAccount.objects.get(id=social_account_id)
@@ -103,31 +102,19 @@ def _post_to_response(request: HttpRequest, post: Post) -> PostResponse:
 
 
 def _get_workspace_post(request: HttpRequest, post_id: uuid.UUID) -> Post:
-    """Fetch a Post that belongs to the key's workspace **and** whose every
-    ``PlatformPost`` child targets a ``SocialAccount`` in the key's
-    allowlist.
-
-    The workspace filter alone is not enough — a key scoped to LinkedIn-A
-    could otherwise read or mutate a Post whose only child is for
-    Twitter-B in the same workspace if it happened to know the Post UUID.
-    The "all children in allowlist" rule (rather than "any child") means
-    schedule/cancel/update can freely iterate ``post.platform_posts``
-    without us having to scope each operation sub-Post — there is no
-    foreign child for them to touch.
-
-    We intentionally don't distinguish "doesn't exist" from "exists in
-    another workspace" from "exists but partially out of scope" — all
-    three return 404 so the API doesn't leak the existence of foreign
-    IDs to a partial-scope bearer.
-    """
     from django.http import Http404
 
+    workspace = require_rest_workspace(request)
     post = get_object_or_404(
         Post.objects.prefetch_related("platform_posts__social_account"),
         id=post_id,
-        workspace_id=request.api_key.workspace_id,  # type: ignore[attr-defined]
+        workspace_id=workspace.id,
     )
-    allowed_ids = {sa.id for sa in request.api_key.social_accounts.all()}  # type: ignore[attr-defined]
+    allowed_ids = {
+        sa.id
+        for sa in request.api_key.social_accounts.all()  # type: ignore[attr-defined]
+        if sa.workspace_id == workspace.id
+    }
     pp_account_ids = {pp.social_account_id for pp in post.platform_posts.all()}
     # No platform_posts → nothing this key could legitimately act on.
     # Foreign child → leaking even via a read would be a confused-deputy.
@@ -242,7 +229,7 @@ def create(request, payload: CreatePostRequest):
     # commit before the failure).
     try:
         post = create_post(
-            workspace=request.api_key.workspace,
+            workspace=require_rest_workspace(request),
             social_account=social_account,
             caption=payload.caption,
             media_asset_ids=payload.media_asset_ids,
