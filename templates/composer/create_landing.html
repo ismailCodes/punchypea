@@ -19,7 +19,7 @@
         margin-bottom: -1px;
     }
     .create-tab:hover { color: #0F172A; border-bottom-color: #CBD5E1; }
-    .create-tab.active { color: #3730A3; border-bottom-color: #4F46E5; }
+    .create-tab.active { color: #1F1F1F; border-bottom-color: #1F1F1F; }
 
     /* Kanban board */
     .kanban-column {
@@ -28,8 +28,9 @@
         flex-shrink: 0;
         display: flex;
         flex-direction: column;
-        background: #F5F5F4;
-        border-radius: 12px;
+        background: #F4F4F4;
+        border: 1px solid #E6E6E3;
+        border-radius: 16px;
         min-height: 50vh;
         max-height: calc(100vh - 200px);
     }
@@ -38,30 +39,31 @@
         overflow-y: auto;
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 8px;
         padding: 0 8px 8px;
         min-height: 60px;
     }
     .kanban-cards.drag-over {
-        background: #EEF2FF;
-        outline: 2px dashed #A5B4FC;
-        border-radius: 8px;
+        background: #F6F7ED;
+        outline: 2px dashed #8C8C87;
+        border-radius: 10px;
         margin: 0 4px 4px;
         padding: 0 4px 4px;
     }
 
     /* Idea card */
     .idea-card {
-        background: white;
-        border: 1px solid #E7E5E4;
-        border-radius: 10px;
-        padding: 12px 14px;
+        background: #FFFFFF;
+        border: 1px solid #E6E6E3;
+        border-radius: 14px;
+        padding: 13px 15px;
         cursor: grab;
-        transition: all 150ms ease;
+        transition: box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms ease, transform 150ms ease;
     }
     .idea-card:hover {
-        border-color: #D6D3D1;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        border-color: #D8D8D4;
+        box-shadow: 0 6px 16px -4px rgba(31, 31, 31, 0.08);
+        transform: translateY(-1px);
     }
     .idea-card.dragging {
         opacity: 0.5;
@@ -73,9 +75,9 @@
         opacity: 0.4;
     }
     .kanban-column.column-drag-over {
-        outline: 2px dashed #A5B4FC;
+        outline: 2px dashed #8C8C87;
         outline-offset: -2px;
-        background: #EEF2FF;
+        background: #F6F7ED;
     }
 
     /* New idea inline */
@@ -101,16 +103,16 @@
         display: inline-flex; align-items: center; gap: 4px;
         padding: 4px 10px; border-radius: 9999px;
         font-size: 11px; font-weight: 600;
-        background: #EEF2FF; color: #3730A3;
-        border: 1px solid #C7D2FE;
+        background: #F6F7ED; color: #1F1F1F;
+        border: 1px solid #D8D8D4;
     }
     .tag-chip button {
         width: 14px; height: 14px; border-radius: 50%;
         display: flex; align-items: center; justify-content: center;
         background: transparent; border: none; cursor: pointer;
-        color: #4F46E5; font-size: 10px;
+        color: #1F1F1F; font-size: 10px;
     }
-    .tag-chip button:hover { background: #E0E7FF; }
+    .tag-chip button:hover { background: #E6E6E3; }
 
     /* Modal overlay */
     .idea-modal-overlay {
@@ -277,7 +279,7 @@
     }
     .idea-media-zone.drag-over {
         border-color: var(--primary);
-        background: rgba(var(--primary-rgb, 79, 70, 229), 0.05);
+        background: rgba(31, 31, 31, 0.04);
     }
     .idea-media-strip-layout {
         margin-top: 16px;
@@ -349,9 +351,9 @@
         border-radius: 9999px;
         font-size: 0.6875rem;
         font-weight: 600;
-        background: var(--primary-soft, #EEF2FF);
-        color: var(--brand-700, #3730A3);
-        border: 1px solid var(--primary-ring, #C7D2FE);
+        background: var(--surface-hero, #F6F7ED);
+        color: var(--text-primary, #1F1F1F);
+        border: 1px solid var(--border-hover, #D8D8D4);
     }
     /* Emoji picker */
     .emoji-picker-popup {
@@ -403,20 +405,23 @@
 {% endblock %}
 
 {% block content %}
-<div x-data="kanbanBoard()" class="-m-6"
+<div x-data="kanbanBoard()" class="-m-3 sm:-m-4 lg:-m-6"
      @use-builtin-template.window="openTemplate($event.detail.id)">
 
     <!-- Page header -->
-    <div class="w-full min-h-[60px] inline-flex flex-row justify-between items-center px-6 pt-6 pb-0 mb-6">
-        <h1 class="text-2xl font-semibold text-stone-900" style="letter-spacing: -0.01em;">Create</h1>
+    <div class="mx-3 sm:mx-4 lg:mx-6 mt-3 sm:mt-4 lg:mt-6 mb-4 pp-hero-band px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-stone-900" style="letter-spacing: -0.025em;">Create</h1>
+            <p class="text-xs text-stone-600 mt-0.5">Capture ideas, launch templates, and browse creator feeds.</p>
+        </div>
 
         <!-- + New Idea -->
         <button x-show="activeTab === 'ideas'" x-cloak
                 @click="showCreateModal = true; createSelectedGroup = _defaultGroupId"
-                class="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 rounded-full hover:bg-indigo-100 hover:border-indigo-300 active:bg-indigo-100 transition-all duration-150 cursor-pointer">
+                class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-stone-900 rounded-full hover:bg-stone-800 transition-all duration-150 cursor-pointer">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             New Idea
-        </button>        
+        </button>
     </div>
 
     <!-- Toolbar -->

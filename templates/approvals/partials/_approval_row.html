@@ -4,7 +4,7 @@ One approval row per Post (bundled actions on post.id). Matches the approved
 can_approve, display_timezone, and the parent Alpine scope (selectedPosts, diffOpen).
 {% endcomment %}
 {% load tz approval_extras %}
-<div class="bg-white border border-stone-200 rounded-xl hover:border-stone-300 transition-colors"
+<div class="bg-white border border-stone-200 rounded-2xl hover:border-stone-300 hover:shadow-sm transition-all"
      x-data="{ expanded: false, panel: null, comment: '', preview: null }">
     <div class="flex flex-wrap md:flex-nowrap items-start gap-3 p-4">
         {% if can_approve and post.is_actionable %}
@@ -39,14 +39,14 @@ can_approve, display_timezone, and the parent Alpine scope (selectedPosts, diffO
                 {% if va.height >= va.width and va.duration <= 180 %}
                 <span class="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">Short</span>
                 {% else %}
-                <span class="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Long</span>
+                <span class="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-full bg-[#F6F7ED] text-stone-900 border border-stone-200">Long</span>
                 {% endif %}
                 {% endif %}
                 {% endwith %}
                 <span class="text-[0.75rem] text-stone-400 inline-flex items-center gap-1 ml-auto tabular-nums flex-shrink-0">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                     {% if post.scheduled_at %}{% timezone display_timezone %}{{ post.scheduled_at|date:"M j, g:i A" }}{% endtimezone %}
-                    {% elif post.proposed_publish_at %}<span class="text-indigo-600">Proposed {% timezone display_timezone %}{{ post.proposed_publish_at|date:"M j, g:i A" }}{% endtimezone %}</span>{% endif %}
+                    {% elif post.proposed_publish_at %}<span class="text-stone-900 font-medium">Proposed {% timezone display_timezone %}{{ post.proposed_publish_at|date:"M j, g:i A" }}{% endtimezone %}</span>{% endif %}
                 </span>
             </div>
 

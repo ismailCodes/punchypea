@@ -266,3 +266,63 @@ def test_youtube_daily_counts_are_not_reconstructed_from_lifetime_snapshots(owne
     assert response.context["chart"]["derived"].available is False
     # Today has no snapshot yet: a gap in the chart, not a drop to zero views.
     assert response.context["chart_series_json"].endswith("null]")
+
+
+@pytest.mark.django_db
+def test_analytics_htmx_page_and_chart_partials_preserve_chart_container_and_after_settle_hook(owner_client, workspace):
+    """Regression test: HTMX swaps for range (7d/30d/90d) and chart metric chips
+    must wrap #analytics-page + .a-chart-container and re-init Chart.js on htmx:afterSettle."""
+    account = _account(workspace, "instagram_login", "Graph IG")
+    today = timezone.now().date()
+    for offset in range(14):
+        for metric, value in (("reach", 100 + offset), ("likes", 20 + offset), ("views", 300 + offset)):
+            AccountInsightsSnapshot.objects.create(
+                social_account=account,
+                metric_key=metric,
+                date=today - timedelta(days=offset),
+                value=value,
+            )
+
+    url = _account_url(workspace, account)
+    full_resp = owner_client.get(url + "?range=30")
+    assert full_resp.status_code == 200
+    full_html = full_resp.content.decode()
+    assert 'id="analytics-page"' in full_html
+    assert 'id="analytics-hero-chart"' in full_html
+    assert 'class="a-chart-container"' in full_html
+    assert 'id="analytics-area-chart"' in full_html
+    assert "width: 100% !important; height: 100% !important; display: block;" in full_html
+    assert 'hx-target="#analytics-page"' in full_html
+    assert "&partial=page" in full_html
+    assert 'hx-target="#analytics-hero-chart"' in full_html
+    assert "&partial=chart" in full_html
+    assert "htmx:afterSettle" in full_html
+    assert "bbShouldReinitHeroChart" in full_html
+    assert "ResizeObserver" in full_html
+    assert "requestAnimationFrame" in full_html
+    assert "Chart.getChart" in full_html
+
+    for days in (7, 90):
+        page_resp = owner_client.get(
+            url + f"?range={days}&partial=page",
+            HTTP_HX_REQUEST="true",
+        )
+        assert page_resp.status_code == 200
+        page_html = page_resp.content.decode()
+        assert page_html.lstrip().startswith('<div id="analytics-page">')
+        assert "<html" not in page_html
+        assert f"last {days} days" in page_html
+        assert 'class="a-chart-container"' in page_html
+        assert 'id="analytics-area-chart"' in page_html
+
+    chart_resp = owner_client.get(
+        url + "?range=30&chart_metric=likes&partial=chart",
+        HTTP_HX_REQUEST="true",
+    )
+    assert chart_resp.status_code == 200
+    chart_html = chart_resp.content.decode()
+    assert chart_html.lstrip().startswith('<div id="analytics-hero-chart">')
+    assert "<html" not in chart_html
+    assert 'class="a-chart-container"' in chart_html
+    assert 'id="analytics-area-chart"' in chart_html
+    assert "width: 100%; height: 100%;" in chart_html

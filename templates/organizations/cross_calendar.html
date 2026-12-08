@@ -23,7 +23,7 @@
         position: relative;
     }
     .cross-cal-day:hover { background: #FAFAF9; }
-    .cross-cal-day.today { background: #EEF2FF; }
+    .cross-cal-day.today { background: #F6F7ED; }
     .cross-cal-day.past { background: #F5F5F4; }
     .cross-cal-day.past:hover { background: #EEEEEC; }
     .cross-cal-day.other-month { opacity: 0.4; }
@@ -34,7 +34,7 @@
         margin-bottom: 4px;
     }
     .cross-cal-day.today .day-num {
-        background: #4F46E5; color: white;
+        background: #1F1F1F; color: white;
     }
     .cross-cal-day.past .day-num { color: #78716C; }
 
@@ -52,7 +52,7 @@
 
     /* Status colors */
     .status-draft      { background: #F5F5F4; color: #57534E; }
-    .status-pending_review, .status-pending_client { background: #EEF2FF; color: #3730A3; }
+    .status-pending_review, .status-pending_client { background: #F6F7ED; color: #1F1F1F; }
     .status-scheduled  { background: #EFF6FF; color: #1D4ED8; }
     .status-published  { background: #F0FDF4; color: #15803D; }
     .status-partially_published { background: #F0FDF4; color: #15803D; }
@@ -78,14 +78,14 @@
         display: none;
         position: absolute; top: 4px; right: 4px;
         width: 20px; height: 20px; border-radius: 50%;
-        background: #4F46E5; color: white; border: none;
+        background: #1F1F1F; color: white; border: none;
         align-items: center; justify-content: center;
         cursor: pointer; font-size: 14px; line-height: 1;
-        box-shadow: 0 2px 6px rgba(79,70,229,0.35);
+        box-shadow: 0 2px 6px rgba(31,31,31,0.24);
         transition: transform 100ms ease, background 100ms ease;
         z-index: 5;
     }
-    .cal-add-btn:hover { background: #4338CA; transform: scale(1.1); }
+    .cal-add-btn:hover { background: #333333; transform: scale(1.1); }
     .cal-add-cell:hover .cal-add-btn { display: flex; }
 
     /* Filter selects */
@@ -101,7 +101,7 @@
         transition: border-color 150ms ease;
     }
     .org-filter-select:hover { border-color: #A8A29E; }
-    .org-filter-select:focus { outline: none; border-color: #4F46E5; box-shadow: 0 0 0 2px rgba(79,70,229,0.15); }
+    .org-filter-select:focus { outline: none; border-color: #1F1F1F; box-shadow: 0 0 0 2px rgba(31,31,31,0.12); }
     .org-filter-select.has-icon { padding-left: 26px; }
 
     .org-filter-icon {

@@ -18,7 +18,7 @@ JS body can't see the parent scope.
     {% include "components/_filter_icon.html" with name=icon %}
     <button type="button" @click="uiToggle($event)"
             class="cal-filter-select{% if icon %} has-icon{% endif %} flex items-center gap-1 whitespace-nowrap"
-            :class="{% if multiple %}{{ model }}.length{% else %}{{ model }}{% endif %} && 'border-indigo-300 text-indigo-700'">
+            :class="{% if multiple %}{{ model }}.length{% else %}{{ model }}{% endif %} && 'border-stone-900 text-stone-900 bg-[#F6F7ED]'">
         <span x-text="{% if multiple %}{{ model }}.length ? {{ model }}.length + ' selected' : '{{ placeholder|escapejs }}'{% else %}uiLabel({{ model }}){% endif %}"></span>
     </button>
     <div x-show="open" x-cloak
@@ -27,7 +27,7 @@ JS body can't see the parent scope.
         <button type="button"
                 @click="{% if multiple %}{{ model }} = []{% else %}{{ model }} = ''; open = false{% endif %}; {{ onchange }}"
                 class="w-full text-left px-3 py-1.5 text-xs font-semibold hover:bg-stone-50 border-b border-stone-100"
-                :class="{% if multiple %}!{{ model }}.length{% else %}!{{ model }}{% endif %} ? 'text-indigo-600' : 'text-stone-500'">
+                :class="{% if multiple %}!{{ model }}.length{% else %}!{{ model }}{% endif %} ? 'text-stone-900' : 'text-stone-500'">
             {{ placeholder }} — all
         </button>
         {% for opt in options %}
@@ -41,7 +41,7 @@ JS body can't see the parent scope.
         {% else %}
         <button type="button" @click="{{ model }} = '{{ opt.value|escapejs }}'; open = false; {{ onchange }}"
                 class="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-50 text-left"
-                :class="String({{ model }}) === '{{ opt.value|escapejs }}' && 'bg-indigo-50 text-indigo-700'">
+                :class="String({{ model }}) === '{{ opt.value|escapejs }}' && 'bg-[#F6F7ED] text-stone-900 font-semibold'">
             {% if opt.icon %}<span class="w-4 h-4 rounded flex items-center justify-center pi-{{ opt.icon }} flex-shrink-0 text-white">{% include "social_accounts/partials/_platform_icon.html" with platform=opt.icon size="3" %}</span>{% endif %}
             <span class="truncate">{{ opt.label }}</span>
         </button>

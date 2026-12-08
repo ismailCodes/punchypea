@@ -14,7 +14,7 @@ HTMX cascade partial rendered into the issuance modal once workspace scope is co
         </label>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <label class="flex items-start gap-2.5 p-2.5 rounded-lg cursor-pointer transition-colors"
-                   :class="accountScope === 'allowlist' ? 'ring-1 ring-indigo-500 bg-indigo-50/40' : ''"
+                   :class="accountScope === 'allowlist' ? 'ring-1 ring-stone-900 bg-[#F6F7ED]' : ''"
                    style="border: 1px solid var(--border); background: var(--surface-0);">
                 <input type="radio" name="account_scope" value="allowlist" x-model="accountScope" class="mt-0.5">
                 <span class="text-xs">
@@ -23,7 +23,7 @@ HTMX cascade partial rendered into the issuance modal once workspace scope is co
                 </span>
             </label>
             <label class="flex items-start gap-2.5 p-2.5 rounded-lg cursor-pointer transition-colors"
-                   :class="accountScope === 'workspace_only' ? 'ring-1 ring-indigo-500 bg-indigo-50/40' : ''"
+                   :class="accountScope === 'workspace_only' ? 'ring-1 ring-stone-900 bg-[#F6F7ED]' : ''"
                    style="border: 1px solid var(--border); background: var(--surface-0);">
                 <input type="radio" name="account_scope" value="workspace_only" x-model="accountScope" class="mt-0.5">
                 <span class="text-xs">

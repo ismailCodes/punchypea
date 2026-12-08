@@ -5,9 +5,9 @@
   flex-direction: column;
   height: 100%;
   min-height: 580px;
-  background: var(--surface-page, #f1f5f9);
-  border: 1px solid var(--border, #e2e8f0);
-  border-radius: 14px;
+  background: var(--surface-page, #f4f4f4);
+  border: 1px solid var(--border, #e6e6e3);
+  border-radius: 18px;
   position: relative;
   overflow: hidden;
   user-select: none;
@@ -16,11 +16,11 @@
 .pp-canvas-topbar {
   min-height: 54px;
   background: var(--surface-0, #ffffff);
-  border-bottom: 1px solid var(--border, #e2e8f0);
+  border-bottom: 1px solid var(--border, #e6e6e3);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 14px;
+  padding: 8px 16px;
   gap: 10px;
   flex-wrap: wrap;
   z-index: 30;
@@ -35,11 +35,11 @@
   overflow: hidden;
 }
 
-/* Left Vertical Tool Rail (Milanote-style) */
+/* Left Vertical Tool Rail */
 .pp-tool-rail {
   width: 74px;
   background: var(--surface-0, #ffffff);
-  border-right: 1px solid var(--border, #e2e8f0);
+  border-right: 1px solid var(--border, #e6e6e3);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -56,7 +56,7 @@
   border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--text-secondary, #475569);
+  color: var(--text-secondary, #5a5a57);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -70,15 +70,15 @@
 }
 
 .pp-tool-btn:hover {
-  background: var(--surface-1, #f8fafc);
-  color: var(--text-primary, #0f172a);
-  border-color: var(--border, #e2e8f0);
+  background: var(--surface-1, #f4f4f4);
+  color: var(--text-primary, #1f1f1f);
+  border-color: var(--border, #e6e6e3);
 }
 
 .pp-tool-btn.active {
-  background: var(--primary-soft, #eef2ff);
-  color: var(--primary, #4f46e5);
-  border-color: var(--primary-ring, #c7d2fe);
+  background: #1f1f1f;
+  color: #ffffff;
+  border-color: #1f1f1f;
 }
 
 /* Dot-grid Infinite Canvas Viewport */
@@ -86,8 +86,8 @@
   flex: 1;
   position: relative;
   overflow: hidden;
-  background-color: #f8fafc;
-  background-image: radial-gradient(circle, #cbd5e1 1.15px, transparent 1.15px);
+  background-color: #f9f9f6;
+  background-image: radial-gradient(circle, #d4d4ce 1.15px, transparent 1.15px);
   background-size: 24px 24px;
   cursor: default;
 }
@@ -134,9 +134,9 @@
 .pp-card {
   position: absolute;
   background: #ffffff;
-  border: 1px solid var(--border, #e2e8f0);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.07));
+  border: 1px solid var(--border, #e6e6e3);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(31, 31, 31, 0.05));
   transition: box-shadow 150ms ease, border-color 150ms ease;
   user-select: text;
   display: flex;
@@ -144,31 +144,31 @@
 }
 
 .pp-card:hover {
-  box-shadow: var(--shadow-md, 0 4px 10px rgba(15, 23, 42, 0.09));
-  border-color: var(--border-hover, #cbd5e1);
+  box-shadow: var(--shadow-md, 0 6px 16px -4px rgba(31, 31, 31, 0.07));
+  border-color: var(--border-hover, #d8d8d4);
 }
 
 .pp-card.is-selected {
-  border-color: var(--primary, #4f46e5);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16), var(--shadow-md);
+  border-color: #1f1f1f;
+  box-shadow: 0 0 0 3px rgba(31, 31, 31, 0.14), var(--shadow-md);
 }
 
 .pp-card.is-connect-source {
-  border-color: var(--accent-emerald, #10b981);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  border-color: var(--accent-emerald, #16a34a);
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
 }
 
 .pp-card.is-column {
-  background: rgba(241, 245, 249, 0.92);
-  border: 1px solid #dbe4f0;
-  border-radius: 14px;
+  background: rgba(246, 247, 237, 0.94);
+  border: 1px solid #e2e3d5;
+  border-radius: 16px;
   min-height: 220px;
 }
 
 .pp-card.is-column.drag-target {
-  border-color: var(--primary, #4f46e5);
-  background: rgba(238, 242, 255, 0.72);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+  border-color: #1f1f1f;
+  background: rgba(236, 238, 224, 0.85);
+  box-shadow: 0 0 0 3px rgba(31, 31, 31, 0.12);
 }
 
 .pp-card-header {
@@ -177,7 +177,7 @@
   justify-content: space-between;
   gap: 6px;
   padding: 9px 11px 7px;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+  border-bottom: 1px solid rgba(230, 230, 227, 0.8);
   cursor: grab;
   user-select: none;
 }
@@ -202,21 +202,21 @@
 }
 
 .pp-note-callout {
-  border-left: 3px solid var(--primary, #4f46e5);
+  border-left: 3px solid #1f1f1f;
   padding-left: 10px;
   font-style: italic;
-  color: var(--text-secondary, #475569);
+  color: var(--text-secondary, #5a5a57);
 }
 
 .pp-note-heading {
-  background: #0f172a;
+  background: #1f1f1f;
   color: #ffffff;
-  border-color: #0f172a;
+  border-color: #1f1f1f;
 }
 
 .pp-note-heading .pp-card-header {
   border-bottom-color: rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
+  color: #ffffff;
 }
 
 .pp-swatch-grid {
@@ -228,7 +228,7 @@
 .pp-swatch-chip {
   height: 24px;
   border-radius: 6px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
+  border: 1px solid rgba(31, 31, 31, 0.12);
   cursor: pointer;
   transition: transform 120ms ease;
 }
@@ -263,9 +263,9 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
-  border: 1px solid var(--border, #e2e8f0);
+  border: 1px solid var(--border, #e6e6e3);
   border-radius: 9999px;
   padding: 3px 6px;
   box-shadow: var(--shadow-sm);
@@ -279,8 +279,8 @@
   width: 280px;
   max-height: calc(100% - 24px);
   background: #ffffff;
-  border: 1px solid var(--border, #e2e8f0);
-  border-radius: 14px;
+  border: 1px solid var(--border, #e6e6e3);
+  border-radius: 16px;
   box-shadow: var(--shadow-lg);
   z-index: 28;
   display: flex;
@@ -297,8 +297,8 @@
   bottom: 12px;
   width: min(460px, calc(100vw - 24px));
   background: #ffffff;
-  border: 1px solid var(--border, #e2e8f0);
-  border-radius: 14px;
+  border: 1px solid var(--border, #e6e6e3);
+  border-radius: 16px;
   box-shadow: var(--shadow-xl);
   z-index: 120;
   display: flex;

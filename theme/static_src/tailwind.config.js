@@ -9,12 +9,15 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"General Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        display: ['"General Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+      },
       colors: {
-        // White-label overridable via CSS custom properties
         brand: {
-          primary: 'var(--brand-primary, #4f46e5)',
-          'primary-hover': 'var(--brand-primary-hover, #4338ca)',
-          secondary: 'var(--brand-secondary, #7c3aed)',
+          primary: 'var(--brand-primary, #1f1f1f)',
+          'primary-hover': 'var(--brand-primary-hover, #333333)',
+          secondary: 'var(--brand-secondary, #166534)',
         },
       },
     },

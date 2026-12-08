@@ -5,46 +5,46 @@
 <div x-data="{ showIssueModal: false, showRevealModal: {% if reveal_token %}true{% else %}false{% endif %}, activeTab: 'credentials' }">
 
     {# ---- Executive Studio Header + Metrics ---- #}
-    <div class="rounded-2xl p-6 mb-6" style="background: linear-gradient(135deg, rgba(79,70,229,0.06) 0%, rgba(16,185,129,0.05) 100%); border: 1px solid var(--border);">
+    <div class="pp-hero-band p-6 mb-6">
         <div class="flex flex-col md:flex-row md:items-start justify-between gap-5">
             <div>
-                <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 mb-2">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-stone-900 border border-stone-200 mb-2.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
                     MCP 2025-03-26 · Multi-Workspace Ready
                 </div>
-                <h2 class="text-xl font-semibold" style="color: var(--text-primary);">MCP &amp; AI Studio · API Keys</h2>
-                <p class="text-sm mt-1 max-w-2xl" style="color: var(--text-secondary);">
+                <h2 class="text-2xl font-bold text-stone-900" style="letter-spacing: -0.025em;">MCP &amp; AI Studio · API Keys</h2>
+                <p class="text-sm mt-1 max-w-2xl text-stone-600">
                     Connect Claude, Cursor, Codex, Antigravity, or custom automation across one, selected, or all accessible workspaces — including Visual Canvas boards, Shot Inspiration, Ideas, Calendar, Approvals, and 0-channel workspaces.
                 </p>
             </div>
             <button type="button"
                     @click="showIssueModal = true"
-                    class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-full hover:bg-indigo-700 transition-all duration-150 cursor-pointer whitespace-nowrap shadow-sm self-start">
+                    class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-stone-900 rounded-full hover:bg-stone-800 transition-all duration-150 cursor-pointer whitespace-nowrap shadow-xs self-start">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                 Issue new key
             </button>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
-            <div class="rounded-xl px-3.5 py-2.5" style="background: var(--surface-0); border: 1px solid var(--border);">
-                <div class="text-[11px] uppercase tracking-wider font-medium" style="color: var(--text-tertiary);">MCP Tools</div>
-                <div class="text-lg font-semibold mt-0.5" style="color: var(--text-primary);">{{ studio.tool_count }}</div>
-                <div class="text-[11px]" style="color: var(--text-tertiary);">{{ studio.read_tool_count }} read · {{ studio.write_tool_count }} actions</div>
+            <div class="rounded-2xl px-4 py-3 bg-[#1F1F1F] text-white border border-[#1F1F1F]">
+                <div class="text-[11px] uppercase tracking-wider font-semibold text-stone-300">MCP Tools</div>
+                <div class="text-xl font-bold mt-0.5 tabular-nums text-white">{{ studio.tool_count }}</div>
+                <div class="text-[11px] text-stone-400">{{ studio.read_tool_count }} read · {{ studio.write_tool_count }} actions</div>
             </div>
-            <div class="rounded-xl px-3.5 py-2.5" style="background: var(--surface-0); border: 1px solid var(--border);">
-                <div class="text-[11px] uppercase tracking-wider font-medium" style="color: var(--text-tertiary);">Resources &amp; Prompts</div>
-                <div class="text-lg font-semibold mt-0.5" style="color: var(--text-primary);">{{ studio.resource_count }}+{{ studio.template_count }} / {{ studio.prompt_count }}</div>
-                <div class="text-[11px]" style="color: var(--text-tertiary);">Live URIs + workflow briefs</div>
+            <div class="rounded-2xl px-4 py-3 bg-white border border-stone-200">
+                <div class="text-[11px] uppercase tracking-wider font-semibold text-stone-400">Resources &amp; Prompts</div>
+                <div class="text-xl font-bold mt-0.5 tabular-nums text-stone-900">{{ studio.resource_count }}+{{ studio.template_count }} / {{ studio.prompt_count }}</div>
+                <div class="text-[11px] text-stone-500">Live URIs + workflow briefs</div>
             </div>
-            <div class="rounded-xl px-3.5 py-2.5" style="background: var(--surface-0); border: 1px solid var(--border);">
-                <div class="text-[11px] uppercase tracking-wider font-medium" style="color: var(--text-tertiary);">Workspaces</div>
-                <div class="text-lg font-semibold mt-0.5" style="color: var(--text-primary);">{{ studio.workspace_count }}</div>
-                <div class="text-[11px]" style="color: var(--text-tertiary);">{{ studio.zero_account_workspaces }} workspace-data only</div>
+            <div class="rounded-2xl px-4 py-3 bg-white border border-stone-200">
+                <div class="text-[11px] uppercase tracking-wider font-semibold text-stone-400">Workspaces</div>
+                <div class="text-xl font-bold mt-0.5 tabular-nums text-stone-900">{{ studio.workspace_count }}</div>
+                <div class="text-[11px] text-stone-500">{{ studio.zero_account_workspaces }} workspace-data only</div>
             </div>
-            <div class="rounded-xl px-3.5 py-2.5" style="background: var(--surface-0); border: 1px solid var(--border);">
-                <div class="text-[11px] uppercase tracking-wider font-medium" style="color: var(--text-tertiary);">Auth &amp; Security</div>
-                <div class="text-lg font-semibold mt-0.5 text-emerald-700">OAuth 2.1 + Key</div>
-                <div class="text-[11px]" style="color: var(--text-tertiary);">Live RBAC intersection</div>
+            <div class="rounded-2xl px-4 py-3 bg-white border border-stone-200">
+                <div class="text-[11px] uppercase tracking-wider font-semibold text-stone-400">Auth &amp; Security</div>
+                <div class="text-xl font-bold mt-0.5 text-emerald-700">OAuth 2.1 + Key</div>
+                <div class="text-[11px] text-stone-500">Live RBAC intersection</div>
             </div>
         </div>
     </div>
@@ -206,7 +206,7 @@
             <div class="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-800 text-[11px] text-slate-400">
                 <span>Generated MCP config snippet</span>
                 <button type="button" data-copy-target="mcp-config-output"
-                        class="px-2.5 py-1 rounded bg-indigo-600 text-white font-medium cursor-pointer hover:bg-indigo-500">
+                        class="px-2.5 py-1 rounded-md bg-white text-stone-900 font-semibold cursor-pointer hover:bg-stone-100">
                     Copy config
                 </button>
             </div>
@@ -260,7 +260,7 @@
                                     {% elif t.destructive %}
                                     <span class="px-1.5 py-0.5 text-[10px] rounded bg-rose-50 text-rose-700 border border-rose-200">Destructive</span>
                                     {% else %}
-                                    <span class="px-1.5 py-0.5 text-[10px] rounded bg-indigo-50 text-indigo-700 border border-indigo-200">Write</span>
+                                    <span class="px-1.5 py-0.5 text-[10px] rounded bg-[#F6F7ED] text-stone-900 border border-stone-200">Write</span>
                                     {% endif %}
                                 </div>
                             </div>
@@ -277,7 +277,7 @@
                             <div id="mcp-inspector-meta" class="text-[11px] mt-0.5" style="color: var(--text-tertiary);"></div>
                         </div>
                         <button type="button" id="mcp-inspector-try"
-                                class="px-2.5 py-1 text-[11px] font-semibold rounded-full bg-indigo-600 text-white cursor-pointer hover:bg-indigo-700 whitespace-nowrap">
+                                class="px-2.5 py-1 text-[11px] font-semibold rounded-full bg-stone-900 text-white cursor-pointer hover:bg-stone-800 whitespace-nowrap">
                             Try in Sandbox
                         </button>
                     </div>
@@ -299,7 +299,7 @@
                 <div class="space-y-2 text-xs">
                     {% for r in studio.resources.static %}
                     <div class="p-2.5 rounded-lg" style="background: var(--surface-1); border: 1px solid var(--border);">
-                        <div class="font-mono font-semibold text-indigo-700">{{ r.uri }}</div>
+                        <div class="font-mono font-semibold text-stone-900">{{ r.uri }}</div>
                         <div class="mt-0.5" style="color: var(--text-tertiary);">{{ r.description }}</div>
                     </div>
                     {% endfor %}
@@ -383,7 +383,7 @@
             <div class="flex items-center justify-between gap-3">
                 <span id="mcp-sandbox-status" class="text-xs font-mono" style="color: var(--text-tertiary);">Ready</span>
                 <button type="submit" id="mcp-sandbox-run"
-                        class="px-4 py-2 text-xs font-semibold rounded-full bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">
+                        class="px-4 py-2 text-xs font-semibold rounded-full bg-stone-900 text-white hover:bg-stone-800 cursor-pointer">
                     Run read-only probe
                 </button>
             </div>

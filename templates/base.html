@@ -123,7 +123,7 @@
             cursor: pointer;
             transition: border-color 150ms, background 150ms;
         }
-        .idea-media-zone.drag-over { border-color: var(--primary); background: rgba(var(--primary-rgb, 79, 70, 229), 0.06); }
+        .idea-media-zone.drag-over { border-color: var(--primary); background: rgba(31, 31, 31, 0.04); }
         .idea-media-strip-layout {
             margin-top: 16px;
             display: flex;
@@ -182,7 +182,7 @@
         .idea-selected-tags .idea-tag-chip {
             display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 9999px;
             font-size: 0.6875rem; font-weight: 600;
-            background: var(--primary-soft, #EEF2FF); color: var(--brand-700, #3730A3); border: 1px solid var(--primary-ring, #C7D2FE);
+            background: var(--surface-hero, #F6F7ED); color: var(--text-primary, #1F1F1F); border: 1px solid var(--border-hover, #D8D8D4);
         }
         .idea-selected-tags .idea-tag-chip button {
             display: flex; align-items: center; justify-content: center;
@@ -287,7 +287,7 @@
         <aside class="flex flex-col flex-shrink-0 sidebar-initial
                       fixed inset-y-0 left-0 z-40 w-60 bg-white
                       transition-transform duration-200
-                      lg:relative lg:z-auto lg:translate-x-0 lg:bg-transparent"
+                      lg:relative lg:z-auto lg:translate-x-0 lg:bg-white lg:border-r lg:border-stone-200"
                :class="[
                    sidebarCollapsed ? 'lg:w-[60px] sidebar-collapsed' : 'lg:w-60',
                    mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
@@ -400,21 +400,21 @@
                          class="absolute left-0 right-0 top-full mt-2 bg-white rounded-xl shadow-lg ring-1 ring-stone-200 z-50 overflow-hidden py-1.5 px-1.5">
                         <a href="{% url 'composer:compose' workspace_id=request.workspace.id %}"
                            class="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-stone-50 transition-colors">
-                            <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-                                <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                            <div class="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center flex-shrink-0">
+                                <svg class="w-5 h-5 text-stone-900" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
                             </div>
                             <div>
-                                <div class="text-sm font-semibold text-stone-800">Post</div>
+                                <div class="text-sm font-semibold text-stone-900">Post</div>
                                 <div class="text-xs text-stone-500">Publish content to a channel</div>
                             </div>
                         </a>
                         <button type="button" @click="openCreateModal()"
                                 class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-stone-50 transition-colors cursor-pointer">
-                            <div class="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center flex-shrink-0">
-                                <svg class="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
+                                <svg class="w-5 h-5 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
                             </div>
                             <div class="text-left">
-                                <div class="text-sm font-semibold text-stone-800">Idea</div>
+                                <div class="text-sm font-semibold text-stone-900">Idea</div>
                                 <div class="text-xs text-stone-500">Capture a content idea</div>
                             </div>
                         </button>
@@ -482,7 +482,7 @@
                                                 </div>
                                                 <template x-for="tag in filteredCreateTags" :key="tag">
                                                     <label>
-                                                        <input type="checkbox" class="rounded accent-indigo-600"
+                                                        <input type="checkbox" class="rounded accent-stone-900"
                                                                :checked="createSelectedTags.includes(tag)"
                                                                @change="toggleCreateTag(tag)">
                                                         <span x-text="tag"></span>
@@ -503,7 +503,7 @@
                                                 <div class="border-t border-stone-100 px-1 py-1">
                                                     <button type="button" @click="createTagDropdownOpen = false; showCreateTagModal = true; newTagName = createTagSearch; createTagSearch = ''; $nextTick(() => $refs.sidebarNewTagNameInput.focus())"
                                                             class="flex items-center gap-2 w-full px-2.5 py-1.5 text-sm text-stone-600 hover:bg-stone-50 rounded-md cursor-pointer transition-colors">
-                                                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                                        <svg class="w-3.5 h-3.5 text-stone-900" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                                                         Create new tag
                                                     </button>
                                                 </div>
@@ -616,7 +616,7 @@
                             <h3 class="text-base font-semibold text-stone-800 mb-4">Create new tag</h3>
                             <input type="text" x-ref="sidebarNewTagNameInput" x-model="newTagName"
                                    @keydown.enter.prevent="createTagFromModal()"
-                                   class="w-full text-sm px-3 py-2.5 rounded-xl border border-stone-200 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all"
+                                   class="w-full text-sm px-3 py-2.5 rounded-xl border border-stone-200 outline-none focus:border-stone-900 focus:ring-2 focus:ring-stone-200 transition-all"
                                    placeholder="Tag name...">
                             <div class="flex justify-end gap-2 mt-4">
                                 <button type="button" @click="closeCreateTagModal()"
@@ -745,7 +745,7 @@
                     {% else %}<span class="sidebar-nav-label truncate flex-1 text-stone-400 opacity-60">{{ channel.account_name|default:channel.account_handle }}</span>{% endif %}
                     <form method="post" action="{% url 'social_accounts:reconnect' workspace_id=request.workspace.id account_id=channel.id %}" class="sidebar-nav-label">
                         {% csrf_token %}
-                        <button type="submit" class="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50 rounded-full hover:bg-indigo-100 transition-colors cursor-pointer" title="Reconnect {{ channel.account_name|default:channel.account_handle }}">
+                        <button type="submit" class="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold text-stone-900 bg-[#F6F7ED] border border-stone-200 rounded-full hover:bg-stone-100 transition-colors cursor-pointer" title="Reconnect {{ channel.account_name|default:channel.account_handle }}">
                             Reconnect
                         </button>
                     </form>
@@ -763,7 +763,7 @@
                         <div class="w-4 h-4 flex items-center justify-center rounded-lg bg-stone-100">
                             {% include "partials/_platform_icon.html" with platform=platform_key size="sm" %}
                         </div>
-                        <div class="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-600 flex items-center justify-center ring-1 ring-white">
+                        <div class="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full bg-stone-900 flex items-center justify-center ring-1 ring-white">
                             <svg viewBox="0 0 24 24" fill="none" width="6" height="6" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12H19M12 5V19"/></svg>
                         </div>
                     </div>
@@ -821,7 +821,7 @@
                     <a href="{{ brand.source_url }}"
                        target="_blank"
                        rel="noopener noreferrer"
-                       class="px-1.5 py-0.5 rounded text-[10px] font-semibold text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 transition-colors"
+                       class="px-1.5 py-0.5 rounded text-[10px] font-semibold text-stone-700 hover:text-stone-900 hover:bg-stone-100 transition-colors"
                        title="{{ brand.name }} · {{ brand.license_name }} · Source">
                         Src
                     </a>
@@ -917,7 +917,7 @@
                 <div class="w-9"></div>
             </div>
             <!-- Main content -->
-            <main class="lg:border lg:border-stone-200/90 lg:m-2.5 bg-white lg:rounded-2xl shadow-xs flex-1 p-3 sm:p-4 lg:p-6 overflow-y-auto flex flex-col">
+            <main class="bg-white flex-1 p-3 sm:p-4 lg:p-6 overflow-y-auto flex flex-col">
                 {% block page_header %}{% endblock %}
                 {% if messages %}
                 <div class="mb-4 space-y-2">
@@ -1001,37 +1001,71 @@
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
     <script nonce="{{ request.csp_nonce }}">
         /* Analytics hero chart: read data attrs off the canvas, (re)create Chart.js.
-           Lives in base.html so its CSP nonce matches the parent page — the chart
-           partial re-renders on HTMX swaps via the htmx:afterSwap hook below. */
+           Lives in base.html so its CSP nonce matches the parent page — initialized on
+           DOMContentLoaded and after HTMX settles (#analytics-hero-chart or #analytics-page),
+           so HTMX's attribute-settling pass never strips Chart.js canvas dimensions. */
         function bbInitHeroChart(retries) {
             if (typeof Chart === 'undefined') {
-                /* Chart.js is loaded synchronously above this script, so the
-                   poll should never fire in practice. Cap retries anyway —
-                   if the CDN ever fails (adblock, offline), recursing every
-                   30ms forever burns CPU on every page load. */
                 if ((retries || 0) > 30) return;
                 setTimeout(function () { bbInitHeroChart((retries || 0) + 1); }, 30);
                 return;
             }
             var canvas = document.getElementById('analytics-area-chart');
-            if (!canvas) return;
+            if (!canvas || !document.body.contains(canvas)) return;
+
+            var parent = canvas.parentElement;
+            if (parent) {
+                var rect = parent.getBoundingClientRect();
+                if ((rect.width <= 0 || rect.height <= 0) && (retries || 0) < 12) {
+                    requestAnimationFrame(function () { bbInitHeroChart((retries || 0) + 1); });
+                    return;
+                }
+            }
+
             var data, labels;
             try {
                 data = JSON.parse(canvas.dataset.series || '[]');
                 labels = JSON.parse(canvas.dataset.labels || '[]');
             } catch (e) { return; }
-            var color = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#4F46E5';
-            if (window._bbHeroChart) { window._bbHeroChart.destroy(); }
+
+            if (window._bbHeroChartObserver) {
+                window._bbHeroChartObserver.disconnect();
+                window._bbHeroChartObserver = null;
+            }
+            var existing = typeof Chart.getChart === 'function' ? Chart.getChart(canvas) : null;
+            if (existing) {
+                existing.destroy();
+            }
+            if (window._bbHeroChart && window._bbHeroChart !== existing) {
+                try { window._bbHeroChart.destroy(); } catch (e) {}
+            }
+            window._bbHeroChart = null;
+
+            // Ensure explicit CSS sizing before Chart.js measures the canvas
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            canvas.style.display = 'block';
+
+            var color = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#1F1F1F';
             var ctx = canvas.getContext('2d');
-            var gradient = ctx.createLinearGradient(0, 0, 0, 260);
+            var chartHeight = (parent && parent.clientHeight) || 260;
+            var gradient = ctx.createLinearGradient(0, 0, 0, chartHeight);
             function hexToRgba(c, a) {
                 var v = c.replace('#', '');
+                if (v.length === 3) {
+                    v = v[0] + v[0] + v[1] + v[1] + v[2] + v[2];
+                }
+                if (v.length !== 6 || /[^0-9a-f]/i.test(v)) {
+                    return 'rgba(31,31,31,' + a + ')';
+                }
                 var r = parseInt(v.slice(0, 2), 16), g = parseInt(v.slice(2, 4), 16), b = parseInt(v.slice(4, 6), 16);
                 return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
             }
-            gradient.addColorStop(0, hexToRgba(color, 0.28));
+            gradient.addColorStop(0, hexToRgba(color, 0.16));
+            gradient.addColorStop(0.75, hexToRgba(color, 0.03));
             gradient.addColorStop(1, hexToRgba(color, 0.0));
-            window._bbHeroChart = new Chart(ctx, {
+
+            var chartInstance = new Chart(ctx, {
                 type: 'line',
                 data: {
                     labels: labels,
@@ -1040,39 +1074,102 @@
                         borderColor: color,
                         backgroundColor: gradient,
                         fill: true,
-                        tension: 0.32,
+                        tension: 0.34,
                         pointRadius: canvas.dataset.platform === 'youtube' ? data.map(function(value, index) {
                             // A reported day surrounded by gaps still needs a visible dot.
                             return value !== null && (index === 0 || data[index - 1] === null)
-                                && (index === data.length - 1 || data[index + 1] === null) ? 3 : 0;
+                                && (index === data.length - 1 || data[index + 1] === null) ? 3.5 : 0;
                         }) : 0,
-                        pointHoverRadius: 4,
+                        pointHoverRadius: 5,
                         pointHoverBackgroundColor: color,
-                        borderWidth: 2,
+                        pointHoverBorderColor: '#FFFFFF',
+                        pointHoverBorderWidth: 2,
+                        borderWidth: 2.25,
                     }],
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
                     plugins: {
                         legend: { display: false },
-                        tooltip: { mode: 'index', intersect: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: '#1F1F1F',
+                            titleColor: '#D8D8D4',
+                            bodyColor: '#FFFFFF',
+                            padding: 10,
+                            cornerRadius: 10,
+                            displayColors: false,
+                            titleFont: { family: "'General Sans', sans-serif", size: 11, weight: '500' },
+                            bodyFont: { family: "'General Sans', sans-serif", size: 13, weight: '700' },
+                        },
                     },
                     scales: {
-                        x: { grid: { display: false }, ticks: { maxTicksLimit: 6, color: '#64748B' } },
-                        y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { color: '#64748B' } },
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: {
+                                maxTicksLimit: 7,
+                                color: '#8C8C87',
+                                font: { family: "'General Sans', sans-serif", size: 11, weight: '500' },
+                            },
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#ECECEA', tickLength: 0 },
+                            border: { display: false },
+                            ticks: {
+                                color: '#8C8C87',
+                                padding: 8,
+                                font: { family: "'General Sans', sans-serif", size: 11, weight: '500' },
+                            },
+                        },
                     },
                 },
             });
+            window._bbHeroChart = chartInstance;
+
+            requestAnimationFrame(function () {
+                if (window._bbHeroChart === chartInstance && chartInstance.canvas && document.body.contains(chartInstance.canvas)) {
+                    chartInstance.resize();
+                }
+            });
+
+            if (typeof ResizeObserver !== 'undefined' && parent) {
+                var lastW = Math.round(parent.getBoundingClientRect().width);
+                var lastH = Math.round(parent.getBoundingClientRect().height);
+                window._bbHeroChartObserver = new ResizeObserver(function (entries) {
+                    var cr = entries[0] && entries[0].contentRect;
+                    if (!cr || cr.width <= 0 || cr.height <= 0) return;
+                    var w = Math.round(cr.width);
+                    var h = Math.round(cr.height);
+                    if (w === lastW && h === lastH) return;
+                    lastW = w;
+                    lastH = h;
+                    if (window._bbHeroChart === chartInstance && chartInstance.canvas && document.body.contains(chartInstance.canvas)) {
+                        chartInstance.resize();
+                    }
+                });
+                window._bbHeroChartObserver.observe(parent);
+            }
         }
-        // Wrap in a no-arg callback so the DOMContentLoaded event object
-        // doesn't get passed as ``retries`` — that would make
-        // ``(retries || 0) + 1`` string-concatenate the event each tick and
-        // the ``> 30`` cap below would never trip when Chart.js is offline.
+        function bbShouldReinitHeroChart(evt) {
+            var candidates = [
+                evt && evt.target,
+                evt && evt.detail && evt.detail.target,
+                evt && evt.detail && evt.detail.elt,
+            ];
+            return candidates.some(function (node) {
+                if (!node) return false;
+                if (node.id === 'analytics-hero-chart' || node.id === 'analytics-page') return true;
+                return !!(node.querySelector && node.querySelector('#analytics-area-chart'));
+            });
+        }
         document.addEventListener('DOMContentLoaded', function () { bbInitHeroChart(); });
-        document.body.addEventListener('htmx:afterSwap', function(evt) {
-            var target = evt.detail && evt.detail.target;
-            if (target && target.id === 'analytics-hero-chart') {
+        document.body.addEventListener('htmx:afterSettle', function (evt) {
+            if (document.getElementById('analytics-area-chart') && bbShouldReinitHeroChart(evt)) {
                 bbInitHeroChart();
             }
         });

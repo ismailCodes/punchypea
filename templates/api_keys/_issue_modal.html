@@ -39,7 +39,7 @@ Multi-workspace API key issuance modal (Alpine open/scope toggles + HTMX options
                         <label class="block text-sm font-semibold mb-1.5" style="color: var(--text-primary);">Workspace scope</label>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <label class="flex items-start gap-2 p-2.5 rounded-lg cursor-pointer transition-colors"
-                                   :class="scopeMode === 'single_workspace' ? 'ring-1 ring-indigo-500 bg-indigo-50/40' : ''"
+                                   :class="scopeMode === 'single_workspace' ? 'ring-1 ring-stone-900 bg-[#F6F7ED]' : ''"
                                    style="border: 1px solid var(--border);">
                                 <input type="radio" name="scope_mode" value="single_workspace" x-model="scopeMode"
                                        hx-get="{% url 'api_keys:workspace_options' %}"
@@ -53,7 +53,7 @@ Multi-workspace API key issuance modal (Alpine open/scope toggles + HTMX options
                                 </span>
                             </label>
                             <label class="flex items-start gap-2 p-2.5 rounded-lg cursor-pointer transition-colors"
-                                   :class="scopeMode === 'selected_workspaces' ? 'ring-1 ring-indigo-500 bg-indigo-50/40' : ''"
+                                   :class="scopeMode === 'selected_workspaces' ? 'ring-1 ring-stone-900 bg-[#F6F7ED]' : ''"
                                    style="border: 1px solid var(--border);">
                                 <input type="radio" name="scope_mode" value="selected_workspaces" x-model="scopeMode"
                                        hx-get="{% url 'api_keys:workspace_options' %}"
@@ -67,7 +67,7 @@ Multi-workspace API key issuance modal (Alpine open/scope toggles + HTMX options
                                 </span>
                             </label>
                             <label class="flex items-start gap-2 p-2.5 rounded-lg cursor-pointer transition-colors"
-                                   :class="scopeMode === 'all_workspaces' ? 'ring-1 ring-indigo-500 bg-indigo-50/40' : ''"
+                                   :class="scopeMode === 'all_workspaces' ? 'ring-1 ring-stone-900 bg-[#F6F7ED]' : ''"
                                    style="border: 1px solid var(--border);">
                                 <input type="radio" name="scope_mode" value="all_workspaces" x-model="scopeMode"
                                        hx-get="{% url 'api_keys:workspace_options' %}"

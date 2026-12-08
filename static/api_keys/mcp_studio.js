@@ -187,9 +187,9 @@
 
             document.querySelectorAll("[data-config-client]").forEach(function (el) {
                 var isMatch = el.getAttribute("data-config-client") === activeClient;
-                el.classList.toggle("bg-indigo-600", isMatch);
+                el.classList.toggle("bg-stone-900", isMatch);
                 el.classList.toggle("text-white", isMatch);
-                el.classList.toggle("border-indigo-600", isMatch);
+                el.classList.toggle("border-stone-900", isMatch);
             });
             document.querySelectorAll("[data-config-auth]").forEach(function (el) {
                 var isMatch = el.getAttribute("data-config-auth") === activeAuth;
@@ -287,7 +287,7 @@
             }
             document.querySelectorAll("[data-tool-card]").forEach(function (c) {
                 c.classList.toggle("ring-2", c.getAttribute("data-tool-name") === name);
-                c.classList.toggle("ring-indigo-500", c.getAttribute("data-tool-name") === name);
+                c.classList.toggle("ring-stone-900", c.getAttribute("data-tool-name") === name);
             });
         }
 

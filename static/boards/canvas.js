@@ -118,7 +118,7 @@
           const strokePath = document.createElementNS(svgNS, "path");
           strokePath.setAttribute("d", d);
           strokePath.setAttribute("fill", "none");
-          strokePath.setAttribute("stroke", edge.color || "#4F46E5");
+          strokePath.setAttribute("stroke", edge.color || "#1F1F1F");
           strokePath.setAttribute("stroke-width", "2");
           if (edge.style === "dashed") {
             strokePath.setAttribute("stroke-dasharray", "6 5");
