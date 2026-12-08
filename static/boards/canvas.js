@@ -309,6 +309,14 @@
       },
 
       onViewportWheel(e) {
+        if (
+          e.target &&
+          e.target.closest &&
+          e.target.closest(".pp-shot-drawer, .pp-unsorted-drawer, .pp-zoom-pill, textarea, select")
+        ) {
+          return;
+        }
+        e.preventDefault();
         if (e.ctrlKey || e.metaKey) {
           const delta = e.deltaY < 0 ? 0.1 : -0.1;
           this.zoomBy(delta, e.clientX, e.clientY);
