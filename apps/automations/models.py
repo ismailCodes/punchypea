@@ -59,3 +59,56 @@ class AutomationRun(models.Model):
 
     def __str__(self) -> str:
         return f"{self.workflow_key} ({self.status}) [{self.workspace_id}]"
+
+
+class TrendingAudioTrack(models.Model):
+    """Weekly discovered short-form audio track scoped to a workspace."""
+
+    class Status(models.TextChoices):
+        TRENDING = "trending", "Trending"
+        SAVED = "saved", "Saved"
+        CLEARED = "cleared", "Cleared"
+        USED = "used", "Used"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        "workspaces.Workspace",
+        on_delete=models.CASCADE,
+        related_name="trending_audio_tracks",
+    )
+    fingerprint = models.CharField(max_length=64)
+    title = models.CharField(max_length=255)
+    artist = models.CharField(max_length=255)
+    platforms_trending = models.JSONField(default=list, blank=True)
+    regions = models.JSONField(default=list, blank=True)
+    niche_queries = models.JSONField(default=list, blank=True)
+    hit_count = models.PositiveIntegerField(default=0)
+    total_likes = models.BigIntegerField(default=0)
+    usage_context = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.TRENDING,
+        db_index=True,
+    )
+    notes = models.TextField(blank=True, default="")
+    first_seen_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now=True)
+
+    objects = WorkspaceScopedManager()
+
+    class Meta:
+        db_table = "automations_trending_audio_track"
+        ordering = ["-hit_count", "-total_likes", "-last_seen_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "fingerprint"],
+                name="unique_trending_audio_fingerprint_per_workspace",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["workspace", "status", "-hit_count"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.artist} — {self.title} ({self.status})"

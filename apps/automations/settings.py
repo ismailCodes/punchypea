@@ -19,6 +19,9 @@ WORKFLOW_DEFAULTS: dict[str, Any] = {
     "workflows.discovery.target_group_name": "Suggested",
     "workflows.weekly_digest.enabled": False,
     "workflows.weekly_digest.include_ai": True,
+    "workflows.trending_audio.enabled": False,
+    "workflows.trending_audio.regions": ["US", "GB", "FR"],
+    "workflows.trending_audio.niche_queries": [],
 }
 
 
@@ -46,6 +49,24 @@ def get_workflow_settings(workspace: Any) -> dict[str, Any]:
 
     target_group = str(_read("workflows.discovery.target_group_name") or "").strip() or "Suggested"
 
+    regions_raw = _read("workflows.trending_audio.regions")
+    if isinstance(regions_raw, str):
+        trending_regions = [r.strip().upper() for r in regions_raw.split(",") if r.strip()]
+    elif isinstance(regions_raw, list):
+        trending_regions = [str(r).strip().upper() for r in regions_raw if str(r).strip()]
+    else:
+        trending_regions = ["US", "GB", "FR"]
+    if not trending_regions:
+        trending_regions = ["US", "GB", "FR"]
+
+    audio_queries_raw = _read("workflows.trending_audio.niche_queries")
+    if isinstance(audio_queries_raw, str):
+        trending_queries = [q.strip() for q in audio_queries_raw.split(",") if q.strip()]
+    elif isinstance(audio_queries_raw, list):
+        trending_queries = [str(q).strip() for q in audio_queries_raw if str(q).strip()]
+    else:
+        trending_queries = []
+
     return {
         "idea_refs_auto_enabled": bool(_read("workflows.idea_refs.auto_enabled")),
         "idea_refs_settle_minutes": settle_minutes,
@@ -55,6 +76,11 @@ def get_workflow_settings(workspace: Any) -> dict[str, Any]:
         "discovery_target_group_name": target_group,
         "weekly_digest_enabled": bool(_read("workflows.weekly_digest.enabled")),
         "weekly_digest_include_ai": bool(_read("workflows.weekly_digest.include_ai")),
+        "trending_audio_enabled": bool(_read("workflows.trending_audio.enabled")),
+        "trending_audio_regions": trending_regions,
+        "trending_audio_regions_text": ", ".join(trending_regions),
+        "trending_audio_niche_queries": trending_queries,
+        "trending_audio_niche_queries_text": ", ".join(trending_queries),
     }
 
 
@@ -90,6 +116,13 @@ def save_workflow_settings(workspace: Any, post_data: Any) -> dict[str, Any]:
     weekly_digest_enabled = bool(post_data.get("weekly_digest_enabled"))
     weekly_digest_include_ai = bool(post_data.get("weekly_digest_include_ai")) and ai_gate["allowed"]
 
+    audio_gate = get_feature_gate(org, "trending_audio_radar")
+    trending_audio_enabled = bool(post_data.get("trending_audio_enabled")) and audio_gate["allowed"]
+    raw_regions = str(post_data.get("trending_audio_regions") or "")
+    trending_regions = [r.strip().upper()[:4] for r in raw_regions.split(",") if r.strip()][:5] or ["US", "GB", "FR"]
+    raw_audio_queries = str(post_data.get("trending_audio_niche_queries") or "")
+    trending_queries = [q.strip()[:80] for q in raw_audio_queries.split(",") if q.strip()][:10]
+
     _upsert_workspace_setting(workspace, "workflows.idea_refs.auto_enabled", idea_refs_auto)
     _upsert_workspace_setting(workspace, "workflows.idea_refs.settle_minutes", settle_minutes)
     _upsert_workspace_setting(workspace, "workflows.discovery.enabled", discovery_enabled)
@@ -97,6 +130,9 @@ def save_workflow_settings(workspace: Any, post_data: Any) -> dict[str, Any]:
     _upsert_workspace_setting(workspace, "workflows.discovery.target_group_name", target_group)
     _upsert_workspace_setting(workspace, "workflows.weekly_digest.enabled", weekly_digest_enabled)
     _upsert_workspace_setting(workspace, "workflows.weekly_digest.include_ai", weekly_digest_include_ai)
+    _upsert_workspace_setting(workspace, "workflows.trending_audio.enabled", trending_audio_enabled)
+    _upsert_workspace_setting(workspace, "workflows.trending_audio.regions", trending_regions)
+    _upsert_workspace_setting(workspace, "workflows.trending_audio.niche_queries", trending_queries)
 
     return get_workflow_settings(workspace)
 
@@ -119,5 +155,6 @@ def build_workflows_settings_context(workspace: Any, user: Any, return_url: str 
             has_free_fallback=has_feeds,
         ),
         "ai_gate": get_feature_gate(org, "weekly_analytics_ai", user=user, return_url=return_url),
+        "audio_gate": get_feature_gate(org, "trending_audio_radar", user=user, return_url=return_url),
         "has_feeds": has_feeds,
     }

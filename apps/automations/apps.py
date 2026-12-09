@@ -16,10 +16,12 @@ class AutomationsConfig(AppConfig):
         from apps.automations.tasks import (
             DISCOVERY_INTERVAL_SECONDS,
             IDEA_REFS_POLL_INTERVAL_SECONDS,
+            TRENDING_AUDIO_INTERVAL_SECONDS,
             WEEKLY_DIGEST_INTERVAL_SECONDS,
             poll_settled_idea_references,
             run_weekly_analytics_digest,
             run_weekly_idea_discovery,
+            run_weekly_trending_audio,
         )
         from apps.common.background import register_recurring_task
 
@@ -37,4 +39,9 @@ class AutomationsConfig(AppConfig):
             run_weekly_analytics_digest,
             repeat=WEEKLY_DIGEST_INTERVAL_SECONDS,
             verbose_name="run_weekly_analytics_digest",
+        )
+        register_recurring_task(
+            run_weekly_trending_audio,
+            repeat=TRENDING_AUDIO_INTERVAL_SECONDS,
+            verbose_name="run_weekly_trending_audio",
         )

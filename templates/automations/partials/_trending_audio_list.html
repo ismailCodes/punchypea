@@ -1,0 +1,26 @@
+<div id="trending-audio-list" class="space-y-3">
+    {% if scan_error %}
+    <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+        {{ scan_error }}
+    </div>
+    {% endif %}
+
+    {% if tracks %}
+    <div class="rounded-2xl border border-stone-200 bg-white divide-y divide-stone-100 overflow-hidden">
+        {% for track in tracks %}
+            {% include "automations/partials/_trending_audio_row.html" %}
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="rounded-2xl border border-stone-200 bg-white px-6 py-12 text-center space-y-2">
+        <div class="text-sm font-semibold text-stone-800">No trending tracks in this view yet</div>
+        <p class="text-xs text-stone-500 max-w-md mx-auto">
+            {% if audio_gate and not audio_gate.allowed %}
+                Connect TikTok Short-Form Research in Organization Settings to scan trending tracks across your niche.
+            {% else %}
+                Click <strong>Scan Trending Audio</strong> above to fetch top-performing non-original tracks for your workspace.
+            {% endif %}
+        </p>
+    </div>
+    {% endif %}
+</div>

@@ -4423,7 +4423,9 @@ def _render_idea_body(text):
 def idea_page(request, workspace_id, idea_id):
     """Read an idea's full plan on its own page."""
     from apps.automations.models import AutomationRun
+    from apps.automations.video_analysis import is_video_url_analysis_enabled
     from apps.credentials.gates import get_feature_gate
+    from apps.media_library.models import MediaAsset
 
     workspace = _get_workspace(request, workspace_id)
     idea = get_object_or_404(Idea.objects.select_related("group"), id=idea_id, workspace=workspace)
@@ -4432,6 +4434,20 @@ def idea_page(request, workspace_id, idea_id):
         "idea_reference_lookup",
         user=request.user,
         return_url=request.get_full_path(),
+    )
+    shot_angle_gate = get_feature_gate(
+        workspace.organization,
+        "shot_angle_extractor",
+        user=request.user,
+        return_url=request.get_full_path(),
+    )
+    video_assets = list(
+        MediaAsset.objects.for_workspace_with_shared(
+            workspace_id=workspace.id,
+            organization_id=workspace.organization_id,
+        )
+        .filter(media_type=MediaAsset.MediaType.VIDEO)
+        .order_by("-created_at")[:30]
     )
     active_ref_run = (
         AutomationRun.objects.filter(
@@ -4451,6 +4467,9 @@ def idea_page(request, workspace_id, idea_id):
             "idea": idea,
             "body": _render_idea_body(idea.description),
             "ref_gate": ref_gate,
+            "shot_angle_gate": shot_angle_gate,
+            "video_assets": video_assets,
+            "video_url_analysis_enabled": is_video_url_analysis_enabled(),
             "references": references,
             "active_ref_run": active_ref_run,
         },

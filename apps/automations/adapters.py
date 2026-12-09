@@ -246,6 +246,109 @@ def search_tiktok_research(
     return results
 
 
+def search_tiktok_trending_audio_candidates(
+    adapter: str,
+    api_key: str,
+    query: str,
+    *,
+    region: str = "US",
+    count: int = 10,
+) -> list[dict[str, Any]]:
+    """Fetch short-form video items with music metadata for Trending Audio Radar (WF05)."""
+    q = " ".join((query or "").split())
+    if not q:
+        return []
+
+    adapter_key = (adapter or "tikhub").strip().lower()
+    limit = max(1, min(int(count), 30))
+    clean_region = (region or "US").strip().upper()[:4] or "US"
+
+    try:
+        if adapter_key == "apify":
+            resp = httpx.post(
+                "https://api.apify.com/v2/acts/clockworks~free-tiktok-scraper/run-sync-get-dataset-items",
+                params={"token": api_key},
+                json={"searchQueries": [q], "resultsPerPage": limit, "region": clean_region},
+                timeout=HTTP_TIMEOUT_SECONDS,
+            )
+        elif adapter_key == "tikhub":
+            resp = httpx.get(
+                "https://api.tikhub.io/api/v1/tiktok/web/fetch_search_video",
+                params={
+                    "keyword": q,
+                    "region": clean_region,
+                    "sort_type": 1,
+                    "publish_time": 7,
+                    "count": limit,
+                },
+                headers={"Authorization": f"Bearer {api_key}"},
+                timeout=HTTP_TIMEOUT_SECONDS,
+            )
+        else:
+            raise IntegrationAdapterError(f"Unsupported TikTok research adapter: {adapter_key}")
+    except httpx.RequestError as exc:
+        raise IntegrationAdapterError(f"{adapter_key} request failed: {exc}") from exc
+
+    if resp.status_code != 200:
+        raise IntegrationAdapterError(_api_error_message(resp, adapter_key))
+
+    try:
+        payload = resp.json()
+    except (ValueError, TypeError) as exc:
+        raise IntegrationAdapterError(f"Unexpected JSON from {adapter_key}.") from exc
+
+    raw_items: list[dict[str, Any]] = []
+    if isinstance(payload, list):
+        raw_items = [x for x in payload if isinstance(x, dict)]
+    elif isinstance(payload, dict):
+        data = payload.get("data")
+        if data is None and isinstance(payload.get("result"), dict):
+            data = payload["result"].get("data")
+        if isinstance(data, dict):
+            candidates = (
+                data.get("search_item_list")
+                or data.get("item_list")
+                or data.get("aweme_list")
+                or data.get("data")
+                or []
+            )
+            raw_items = [x for x in candidates if isinstance(x, dict)]
+        elif isinstance(data, list):
+            raw_items = [x for x in data if isinstance(x, dict)]
+
+    normalized: list[dict[str, Any]] = []
+    for item in raw_items[:limit]:
+        aw = item.get("aweme_info", item) if isinstance(item.get("aweme_info"), dict) else item
+        music_info = aw.get("music") or aw.get("added_sound_music_info") or aw.get("musicMeta") or {}
+        if not isinstance(music_info, dict):
+            music_info = {}
+        author_obj = aw.get("author") or aw.get("authorMeta") or {}
+        if not isinstance(author_obj, dict):
+            author_obj = {}
+        stats_obj = aw.get("statistics") or aw.get("stats") or {}
+        if not isinstance(stats_obj, dict):
+            stats_obj = {}
+
+        video_author = str(
+            author_obj.get("nickname") or author_obj.get("nickName") or author_obj.get("unique_id") or ""
+        ).strip()
+        title = str(music_info.get("title") or music_info.get("musicName") or "").strip()
+        artist = str(
+            music_info.get("author") or music_info.get("musicAuthor") or music_info.get("owner_nickname") or ""
+        ).strip()
+        likes = _parse_int(stats_obj.get("digg_count") or stats_obj.get("diggCount") or aw.get("diggCount")) or 0
+        normalized.append(
+            {
+                "title": title,
+                "artist": artist,
+                "video_author": video_author,
+                "music_info": music_info,
+                "likes": max(0, likes),
+            }
+        )
+    return normalized
+
+
 DEFAULT_LLM_MODELS: dict[str, str] = {
     "openai": "gpt-4o-mini",
     "anthropic": "claude-3-5-haiku-latest",

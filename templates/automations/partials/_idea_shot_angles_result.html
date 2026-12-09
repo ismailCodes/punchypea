@@ -1,0 +1,18 @@
+<div id="idea-shot-angles-result" class="mt-3">
+    {% if error %}
+    <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+        {{ error }}
+    </div>
+    {% elif board_url %}
+    <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold">Pinned Shot-Angle Sheet ({{ angles|length }} angle{{ angles|length|pluralize }}) onto Canvas "{{ board.title }}".</span>
+            <a href="{{ board_url }}" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-stone-900 text-white hover:bg-stone-800">
+                Open Shot-Angle Sheet on Canvas &rarr;
+            </a>
+        </div>
+        {% if hook_beat %}<div><strong>Hook Beat:</strong> {{ hook_beat }}</div>{% endif %}
+        {% if payoff_shot %}<div><strong>Payoff Shot:</strong> {{ payoff_shot }}</div>{% endif %}
+    </div>
+    {% endif %}
+</div>

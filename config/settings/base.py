@@ -230,6 +230,9 @@ STORAGES = {
     },
 }
 
+# Optional public reference video URL downloader (yt-dlp). Disabled by default.
+ENABLE_VIDEO_URL_ANALYSIS = env.bool("ENABLE_VIDEO_URL_ANALYSIS", default=False)
+
 # Media files
 STORAGE_BACKEND = env("STORAGE_BACKEND")
 if STORAGE_BACKEND.lower() == "s3":

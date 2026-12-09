@@ -12,6 +12,7 @@
 {{ api_endpoints|json_script:"pp-board-endpoints" }}
 {{ providers|json_script:"pp-board-providers" }}
 {{ media_assets|json_script:"pp-board-media-assets" }}
+{{ video_assets|json_script:"pp-board-video-assets" }}
 {{ saved_shots|json_script:"pp-board-saved-shots" }}
 {{ can_edit|json_script:"pp-board-can-edit" }}
 
@@ -65,11 +66,18 @@
                 Unsorted
             </button>
 
-            <button type="button" @click="shotDrawerOpen = !shotDrawerOpen"
+            <button type="button" @click="shotDrawerOpen = (shotDrawerOpen && drawerTab === 'shots') ? false : true; drawerTab = 'shots'"
                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
-                    :class="shotDrawerOpen ? 'bg-stone-900 text-white border-stone-900' : 'bg-[#F6F7ED] text-stone-900 border-stone-200 hover:bg-stone-100'">
+                    :class="(shotDrawerOpen && drawerTab === 'shots') ? 'bg-stone-900 text-white border-stone-900' : 'bg-[#F6F7ED] text-stone-900 border-stone-200 hover:bg-stone-100'">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M2 15h20M7 4v16M17 4v16"/></svg>
                 Shot Inspiration
+            </button>
+
+            <button type="button" @click="shotDrawerOpen = (shotDrawerOpen && drawerTab === 'video') ? false : true; drawerTab = 'video'"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
+                    :class="(shotDrawerOpen && drawerTab === 'video') ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+                Video Tools
             </button>
 
             <a :href="endpoints.snapshot + '?download=1'"
@@ -303,6 +311,15 @@
                                                 <a :href="(child.payload && child.payload.url) || '#'" target="_blank" rel="noopener noreferrer"
                                                    class="block text-indigo-600 hover:underline truncate" x-text="(child.payload && child.payload.url) || 'Add URL'"></a>
                                             </template>
+                                            <template x-if="child.kind === 'style_brief'">
+                                                <div class="space-y-1.5 text-[11px] text-stone-700">
+                                                    <div class="grid grid-cols-2 gap-1.5 bg-[#F6F7ED] rounded-lg p-2 border border-stone-200">
+                                                        <div><span class="text-stone-400">Median Shot</span><div class="font-bold text-stone-900 tabular-nums" x-text="(child.payload && child.payload.median_shot_s !== undefined ? child.payload.median_shot_s + 's' : '—')"></div></div>
+                                                        <div><span class="text-stone-400">Tempo</span><div class="font-bold text-stone-900 tabular-nums" x-text="(child.payload && child.payload.bpm ? child.payload.bpm + ' BPM' : '—')"></div></div>
+                                                    </div>
+                                                    <p x-show="child.payload && child.payload.vibe" class="text-stone-600" x-text="(child.payload && child.payload.vibe) || ''"></p>
+                                                </div>
+                                            </template>
                                         </div>
                                     </div>
                                 </template>
@@ -421,6 +438,54 @@
                                         <span class="text-[11px] font-semibold text-indigo-600">Open &rarr;</span>
                                     </a>
                                 </template>
+
+                                <template x-if="item.kind === 'style_brief'">
+                                    <div class="space-y-2.5">
+                                        <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-[#F6F7ED] border border-stone-200 p-2.5">
+                                            <div>
+                                                <div class="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Median Shot</div>
+                                                <div class="text-xs font-bold text-stone-900 tabular-nums" x-text="(item.payload && item.payload.median_shot_s !== undefined && item.payload.median_shot_s !== null) ? item.payload.median_shot_s + 's' : '—'"></div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Tempo</div>
+                                                <div class="text-xs font-bold text-stone-900 tabular-nums" x-text="(item.payload && item.payload.bpm) ? item.payload.bpm + ' BPM' : '—'"></div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Hook Cut</div>
+                                                <div class="text-xs font-bold text-stone-900 tabular-nums" x-text="(item.payload && item.payload.hook_cut_s !== undefined && item.payload.hook_cut_s !== null) ? item.payload.hook_cut_s + 's' : '—'"></div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Payoff Cut</div>
+                                                <div class="text-xs font-bold text-stone-900 tabular-nums" x-text="(item.payload && item.payload.payoff_cut_s !== undefined && item.payload.payoff_cut_s !== null) ? item.payload.payoff_cut_s + 's' : '—'"></div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Audio RMS / Peak</div>
+                                                <div class="text-[11px] font-semibold text-stone-800 tabular-nums" x-text="(item.payload && item.payload.audio_rms_dbfs !== null && item.payload.audio_rms_dbfs !== undefined) ? (item.payload.audio_rms_dbfs + ' / ' + (item.payload.audio_peak_dbfs ?? '—') + ' dBFS') : 'Silent'"></div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Shots Analyzed</div>
+                                                <div class="text-xs font-bold text-stone-900 tabular-nums" x-text="(item.payload && item.payload.shots_analyzed) || 0"></div>
+                                            </div>
+                                        </div>
+
+                                        <template x-if="item.payload && item.payload.ai_enabled">
+                                            <div class="rounded-xl bg-stone-50 border border-stone-200 p-2.5 space-y-1 text-[11px]">
+                                                <div x-show="item.payload.vibe"><strong class="text-stone-900">Vibe:</strong> <span class="text-stone-600" x-text="item.payload.vibe"></span></div>
+                                                <div x-show="item.payload.transitions"><strong class="text-stone-900">Transitions:</strong> <span class="text-stone-600" x-text="item.payload.transitions"></span></div>
+                                                <div x-show="item.payload.text_density_pct !== null && item.payload.text_density_pct !== undefined"><strong class="text-stone-900">Text Density:</strong> <span class="text-stone-600 tabular-nums" x-text="item.payload.text_density_pct + '%'"></span></div>
+                                                <div x-show="item.payload.framing_notes"><strong class="text-stone-900">Framing Notes:</strong> <span class="text-stone-600" x-text="item.payload.framing_notes"></span></div>
+                                            </div>
+                                        </template>
+                                        <template x-if="!item.payload || !item.payload.ai_enabled">
+                                            <div class="rounded-lg bg-stone-50 border border-stone-200 px-2.5 py-1.5 text-[11px] text-stone-500">
+                                                <a :href="(item.payload && item.payload.llm_settings_url) || '#'" class="font-semibold text-stone-800 underline underline-offset-2">
+                                                    Connect an LLM key in Settings &rarr;
+                                                </a>
+                                                <span> for framing &amp; vibe notes</span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
                             </div>
                         </template>
 
@@ -469,17 +534,101 @@
                 </div>
             </div>
 
-            <!-- Slide-over Shot Inspiration & 1-Click Shot Clipper Drawer -->
+            <!-- Slide-over Shot Inspiration, Clipper & Video Tools Drawer -->
             <aside x-show="shotDrawerOpen" x-cloak class="pp-shot-drawer">
                 <div class="px-4 py-3 border-b border-stone-200 flex items-center justify-between bg-stone-50 shrink-0">
-                    <div>
-                        <h3 class="text-sm font-semibold text-stone-900">Shot Inspiration &amp; Clipper</h3>
-                        <p class="text-[11px] text-stone-500">Search film stills or clip a frame with framing, lighting, and lens notes.</p>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" @click="drawerTab = 'shots'"
+                                class="px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer"
+                                :class="drawerTab === 'shots' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-200/70'">
+                            Shot Clipper
+                        </button>
+                        <button type="button" @click="drawerTab = 'video'"
+                                class="px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer"
+                                :class="drawerTab === 'video' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-200/70'">
+                            Video Tools
+                        </button>
                     </div>
                     <button type="button" @click="shotDrawerOpen = false" class="w-7 h-7 rounded-lg hover:bg-stone-200 text-stone-500 cursor-pointer">&times;</button>
                 </div>
 
-                <div class="flex-1 overflow-y-auto overscroll-contain p-4 space-y-5">
+                <div x-show="drawerTab === 'video'" class="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
+                    <div class="p-3.5 rounded-xl border border-stone-200 bg-[#F6F7ED] space-y-3">
+                        <div>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-stone-900">Reference Video Source</h3>
+                            <p class="text-[11px] text-stone-500 mt-0.5">Select a workspace video or upload an MP4/MOV/WebM clip to extract shot angles or measure pacing.</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-stone-700 mb-1">Workspace Video Asset</label>
+                            <select x-model="videoToolsForm.mediaAssetId"
+                                    class="w-full text-xs px-2.5 py-2 rounded-lg border border-stone-200 bg-white outline-none focus:border-stone-900">
+                                <option value="">-- Select a workspace video --</option>
+                                <template x-for="va in videoAssets" :key="va.id">
+                                    <option :value="va.id" x-text="va.title"></option>
+                                </template>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-stone-700 mb-1">Or Upload Clip (MP4 / MOV / WebM)</label>
+                            <input type="file" x-ref="videoToolFileInput" accept="video/mp4,video/quicktime,video/webm"
+                                   @change="videoToolsFile = $event.target.files[0]"
+                                   class="w-full text-xs text-stone-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-stone-900 file:text-white cursor-pointer">
+                        </div>
+
+                        {% if video_url_analysis_enabled %}
+                        <div>
+                            <label class="block text-[11px] font-semibold text-stone-700 mb-1">Or Public Video URL</label>
+                            <input type="url" x-model="videoToolsForm.videoUrl" placeholder="https://www.youtube.com/watch?v=..."
+                                   class="w-full text-xs px-2.5 py-2 rounded-lg border border-stone-200 bg-white outline-none focus:border-stone-900">
+                        </div>
+                        {% endif %}
+
+                        <div x-show="videoToolsError" class="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg p-2" x-text="videoToolsError"></div>
+                    </div>
+
+                    {% if can_edit %}
+                    <!-- WF02B: Extract Shot Angles -->
+                    <div class="p-3.5 rounded-xl border border-stone-200 bg-white space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-stone-900">WF02B &middot; Extract Shot Angles</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold {% if shot_angle_gate.allowed %}bg-emerald-50 text-emerald-700 border border-emerald-200{% else %}bg-amber-50 text-amber-800 border border-amber-200{% endif %}">
+                                {% if shot_angle_gate.allowed %}Ready{% else %}Needs AI Key{% endif %}
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-stone-500">Samples an 8-frame opening contact sheet and pins a Shot-Angle Sheet column with 6&ndash;8 camera beats.</p>
+                        {% if shot_angle_gate.allowed %}
+                        <button type="button" @click="runShotAngleExtractor()" :disabled="extractingAngles"
+                                class="w-full py-2 rounded-lg text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 cursor-pointer disabled:opacity-60"
+                                x-text="extractingAngles ? 'Extracting Shot Angles...' : 'Extract Shot Angles (WF02B)'"></button>
+                        {% else %}
+                        {% include "credentials/_gated_action.html" with gate=shot_angle_gate button_label="Extract Shot Angles (WF02B)" %}
+                        {% endif %}
+                    </div>
+
+                    <!-- WF04: Analyze Reference Pacing -->
+                    <div class="p-3.5 rounded-xl border border-stone-200 bg-white space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-stone-900">WF04 &middot; Analyze Reference Pacing</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold {% if style_pacing_gate.allowed %}bg-emerald-50 text-emerald-700 border border-emerald-200{% else %}bg-[#F6F7ED] text-stone-800 border border-stone-200{% endif %}">
+                                {% if style_pacing_gate.allowed %}AI + Metrics{% else %}0-Key Baseline{% endif %}
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-stone-500">Measures median shot length, tempo (BPM), hook/payoff cuts, and loudness into a Style Brief card.</p>
+                        <button type="button" @click="runStylePacingAnalyzer()" :disabled="analyzingPacing"
+                                class="w-full py-2 rounded-lg text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 cursor-pointer disabled:opacity-60"
+                                x-text="analyzingPacing ? 'Analyzing Pacing...' : 'Analyze Reference Pacing (WF04)'"></button>
+                        {% if not style_pacing_gate.allowed and style_pacing_gate.is_org_admin %}
+                        <a href="{{ style_pacing_gate.settings_url }}" class="block text-[11px] font-semibold text-stone-700 underline underline-offset-2">
+                            {{ style_pacing_gate.admin_cta }} for framing &amp; vibe notes
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div x-show="drawerTab === 'shots'" class="flex-1 overflow-y-auto overscroll-contain p-4 space-y-5">
                     <!-- 1-Click Shot Clipper -->
                     <template x-if="canEdit">
                         <div class="p-3.5 rounded-xl border border-stone-200 bg-[#F6F7ED] space-y-3">

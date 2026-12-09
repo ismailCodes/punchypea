@@ -183,6 +183,39 @@ def board_detail(request, workspace_id, board_id):
         for s in ShotInspiration.objects.for_workspace(workspace.id).select_related("media_asset")[:24]
     ]
 
+    from apps.automations.video_analysis import is_video_url_analysis_enabled
+    from apps.credentials.gates import get_feature_gate
+
+    video_assets = [
+        {
+            "id": str(asset.id),
+            "title": asset.title or asset.filename,
+            "filename": asset.filename,
+            "duration": float(asset.duration or 0.0),
+        }
+        for asset in MediaAsset.objects.for_workspace_with_shared(
+            workspace_id=workspace.id,
+            organization_id=workspace.organization_id,
+        )
+        .filter(media_type=MediaAsset.MediaType.VIDEO)
+        .order_by("-created_at")[:40]
+        if asset.file
+    ]
+    board_url = request.get_full_path()
+    shot_angle_gate = get_feature_gate(
+        workspace.organization,
+        "shot_angle_extractor",
+        user=request.user,
+        return_url=board_url,
+    )
+    style_pacing_gate = get_feature_gate(
+        workspace.organization,
+        "style_pacing_analyzer",
+        user=request.user,
+        return_url=board_url,
+        has_free_fallback=True,
+    )
+
     return render(
         request,
         "boards/board_detail.html",
@@ -193,7 +226,11 @@ def board_detail(request, workspace_id, board_id):
             "initial_state": state,
             "providers": list_providers(organization=workspace.organization),
             "media_assets": media_assets,
+            "video_assets": video_assets,
             "saved_shots": saved_shots,
+            "shot_angle_gate": shot_angle_gate,
+            "style_pacing_gate": style_pacing_gate,
+            "video_url_analysis_enabled": is_video_url_analysis_enabled(),
             "api_endpoints": {
                 "state": reverse("boards:board_state", kwargs={"workspace_id": workspace.id, "board_id": board.id}),
                 "update": reverse("boards:board_update", kwargs={"workspace_id": workspace.id, "board_id": board.id}),
@@ -209,6 +246,8 @@ def board_detail(request, workspace_id, board_id):
                 "shotSearch": reverse("boards:shot_search", kwargs={"workspace_id": workspace.id}),
                 "shotClip": reverse("boards:shot_clip", kwargs={"workspace_id": workspace.id}),
                 "shotLibrary": reverse("boards:shot_library", kwargs={"workspace_id": workspace.id}),
+                "extractAngles": reverse("automations:extract_shot_angles", kwargs={"workspace_id": workspace.id}),
+                "analyzePacing": reverse("automations:analyze_pacing", kwargs={"workspace_id": workspace.id}),
             },
         },
     )
@@ -363,12 +402,14 @@ def item_create(request, workspace_id, board_id):
         BoardItem.Kind.SHOT_REF: 300.0,
         BoardItem.Kind.SWATCH: 280.0,
         BoardItem.Kind.SUBBOARD: 260.0,
+        BoardItem.Kind.STYLE_BRIEF: 340.0,
     }
     default_heights = {
         BoardItem.Kind.COLUMN: 420.0,
         BoardItem.Kind.SHOT_REF: 300.0,
         BoardItem.Kind.SWATCH: 220.0,
         BoardItem.Kind.SUBBOARD: 110.0,
+        BoardItem.Kind.STYLE_BRIEF: 340.0,
     }
 
     title = str(data.get("title") or "").strip()[:255]
@@ -380,6 +421,8 @@ def item_create(request, workspace_id, board_id):
         title = "Checklist"
     elif not title and kind == BoardItem.Kind.SWATCH:
         title = "Color Swatch"
+    elif not title and kind == BoardItem.Kind.STYLE_BRIEF:
+        title = "Style Brief"
 
     is_unsorted = bool(data.get("is_unsorted", False))
     if is_unsorted:

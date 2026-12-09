@@ -57,4 +57,7 @@ APP_DEFAULTS = {
     "workflows.discovery.target_group_name": "Suggested",
     "workflows.weekly_digest.enabled": False,
     "workflows.weekly_digest.include_ai": True,
+    "workflows.trending_audio.enabled": False,
+    "workflows.trending_audio.regions": ["US", "GB", "FR"],
+    "workflows.trending_audio.niche_queries": [],
 }

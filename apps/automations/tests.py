@@ -72,6 +72,7 @@ class AutomationsTaskRegistrationAndSettingsTests(TestCase):
             "poll_settled_idea_references",
             "run_weekly_idea_discovery",
             "run_weekly_analytics_digest",
+            "run_weekly_trending_audio",
         }
         for verbose_name in expected:
             task = Task.objects.filter(verbose_name=verbose_name).first()

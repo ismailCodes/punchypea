@@ -70,7 +70,7 @@ EXTERNAL_INTEGRATIONS: dict[str, IntegrationSpec] = {
         slug="llm",
         name="BYOK AI Provider",
         category="AI Commentary & Synthesis",
-        description="Bring your own OpenAI, Anthropic, Google Gemini, or OpenRouter key for optional AI commentary on weekly analytics digests.",
+        description="Bring your own OpenAI, Anthropic, Google Gemini, or OpenRouter key for analytics commentary, shot-angle extraction, and video pacing visual analysis.",
         fields=(
             IntegrationFieldSpec(
                 name="provider",
@@ -104,7 +104,11 @@ EXTERNAL_INTEGRATIONS: dict[str, IntegrationSpec] = {
                 help_text="Leave blank to use the provider's fast default model.",
             ),
         ),
-        unlocks=("AI Analytics Commentary",),
+        unlocks=(
+            "AI Analytics Commentary",
+            "Shot-Angle Extractor (Boards & Ideas)",
+            "Video Pacing Visual Analysis",
+        ),
         env_vars={
             "provider": "BYOK_LLM_PROVIDER",
             "api_key": "BYOK_LLM_API_KEY",
@@ -138,7 +142,7 @@ EXTERNAL_INTEGRATIONS: dict[str, IntegrationSpec] = {
                 placeholder="Token or API key",
             ),
         ),
-        unlocks=("Short-Form Competitor Lookup",),
+        unlocks=("Short-Form Competitor Lookup", "Weekly Trending Audio Radar"),
         env_vars={
             "provider": "TIKTOK_RESEARCH_PROVIDER",
             "api_key": "TIKTOK_RESEARCH_API_KEY",

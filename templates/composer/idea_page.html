@@ -55,5 +55,61 @@
 
         {% include "composer/partials/idea_references.html" %}
     </div>
+
+    <!-- WF02B: Extract Shot Angles to Canvas -->
+    <div class="mt-6 p-6 rounded-2xl border border-stone-200 bg-white">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div>
+                <h2 class="!mt-0 !mb-0.5 text-base font-bold text-stone-900">Extract Shot Angles to Canvas</h2>
+                <p class="text-xs text-stone-500 !my-0">Sample 8 opening frames and pin a Shot-Angle Sheet column onto this Idea's Canvas board.</p>
+            </div>
+            {% if not shot_angle_gate.allowed %}
+                {% include "credentials/_gated_action.html" with gate=shot_angle_gate button_label="Extract Shot Angles" %}
+            {% endif %}
+        </div>
+
+        {% if shot_angle_gate.allowed %}
+        <form hx-post="{% url 'automations:extract_shot_angles' workspace_id=workspace.id %}"
+              hx-encoding="multipart/form-data"
+              hx-target="#idea-shot-angles-result"
+              hx-swap="outerHTML"
+              hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+              class="space-y-3">
+            {% csrf_token %}
+            <input type="hidden" name="idea_id" value="{{ idea.id }}">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="idea-wf02b-asset" class="block text-xs font-medium text-stone-700 mb-1">Workspace Video Asset</label>
+                    <select id="idea-wf02b-asset" name="media_asset_id" class="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-200 bg-white text-stone-900">
+                        <option value="">-- Select a video asset --</option>
+                        {% for asset in video_assets %}
+                        <option value="{{ asset.id }}">{{ asset.title|default:asset.filename }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="idea-wf02b-file" class="block text-xs font-medium text-stone-700 mb-1">Or Upload Clip (MP4/MOV/WebM)</label>
+                    <input id="idea-wf02b-file" type="file" name="file" accept="video/mp4,video/quicktime,video/webm"
+                           class="w-full text-xs text-stone-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-stone-900 file:text-white cursor-pointer">
+                </div>
+            </div>
+            {% if video_url_analysis_enabled %}
+            <div>
+                <label for="idea-wf02b-url" class="block text-xs font-medium text-stone-700 mb-1">Or Public Video URL</label>
+                <input id="idea-wf02b-url" type="url" name="video_url" placeholder="https://www.youtube.com/watch?v=..."
+                       class="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-200 bg-white text-stone-900">
+            </div>
+            {% endif %}
+            <div class="flex justify-end">
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 transition-colors cursor-pointer">
+                    Extract Shot Angles to Canvas
+                </button>
+            </div>
+        </form>
+        {% endif %}
+
+        <div id="idea-shot-angles-result"></div>
+    </div>
 </div>
 {% endblock %}

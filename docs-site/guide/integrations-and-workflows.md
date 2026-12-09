@@ -9,10 +9,22 @@ Organization owners and admins can manage optional third-party API keys under **
 | Integration | Key Fields | Unlocks |
 |---|---|---|
 | **YouTube Data API v3** (`youtube_data`) | `api_key` | Competitor Reference Lookup, Weekly Idea Discovery |
-| **BYOK AI Provider** (`llm`) | `provider` (`openai` \| `anthropic` \| `gemini` \| `openrouter`), `api_key`, `model` | Optional AI Analytics Commentary |
-| **TikTok Short-Form Research** (`tiktok_research`) | `provider` (`tikhub` \| `apify`), `api_key` | Short-Form Competitor Lookup |
+| **BYOK AI Provider** (`llm`) | `provider` (`openai` \| `anthropic` \| `gemini` \| `openrouter`), `api_key`, `model` | AI Analytics Commentary, Shot-Angle Extractor (Boards & Ideas), Video Pacing Visual Analysis |
+| **TikTok Short-Form Research** (`tiktok_research`) | `provider` (`tikhub` \| `apify`), `api_key` | Short-Form Competitor Lookup, Weekly Trending Audio Radar |
 | **Google Search Console** (`google_search_console`) | `site_url`, `credentials_json` | Search-Backed Idea Discovery |
 | **Unsplash API** (`unsplash`) | `access_key` | Composer Stock Photos, Visual Canvas Shot Studio |
+
+---
+
+## Navigation & Workflows Hub (`/workspace/<workspace_id>/automations/`)
+
+PunchyPea organizes the workspace sidebar around the creator lifecycle:
+
+- **PLAN**: **Ideas** (`/workspace/<id>/create/`), **Canvas** (`/workspace/<id>/boards/`), and **Audio Radar** (`/workspace/<id>/audio/`)
+- **PUBLISH**: **Publish** (`/workspace/<id>/calendar/`), **Social Inbox** (`/workspace/<id>/inbox/`), and **Notifications** (`/notifications/`)
+- **GROW**: **Analytics** (`/workspace/<id>/analytics/`, when enabled) and **Workflows** (`/workspace/<id>/automations/`, always visible even on 0-channel workspaces)
+
+The **Workflows Hub** gives creators a single 6-card overview of every workflow (`WF02A` through `WF06`), showing live readiness (**Ready**, **Free Baseline**, or **Needs API Key**), direct **Open →** links, and a **Recent Runs** activity table.
 
 ### Precedence & `.env` Overrides
 
@@ -60,3 +72,32 @@ Open **Analytics** (`/workspace/<workspace_id>/analytics/`) and click **Generate
 - **Deterministic baseline (`0` keys):** Aggregates `AccountInsightsSnapshot` and `PostInsightsSnapshot` across the last 7 days vs. the prior 7 days, computes deltas, ranks top and bottom performing posts, groups platform and category cohorts, and extracts viewer questions and keyword sentiment from synced `InboxMessage` comments.
 - **Optional BYOK AI commentary:** When an organization `llm` key is connected and `workflows.weekly_digest.include_ai` is enabled, PunchyPea adds a concise editorial summary on top of the numeric digest.
 - **In-app notifications:** Dispatches a `report_generated` notification via `apps.notifications` to workspace owners, managers, and editors.
+
+---
+
+## Shot-Angle Extractor (`WF02B`)
+
+Open any **Canvas** board (`/workspace/<workspace_id>/boards/<board_id>/`) and switch the right-hand drawer to **Video Tools**, or open any **Idea** page (`/workspace/<workspace_id>/ideas/<idea_id>/`) and use **Extract Shot Angles to Canvas**:
+
+- **Inputs:** Select any workspace video in your Media Library or upload an MP4/MOV/WebM clip (or pass a supported public URL when `ENABLE_VIDEO_URL_ANALYSIS=true` is enabled on the server).
+- **8-frame contact sheet + Vision AI (`llm` required):** Uses `ffprobe` and `ffmpeg` to detect scene cuts, samples 8 opening frames (`A1`–`A8`), sends the numbered contact sheet to your organization's BYOK Vision LLM (`openai`, `openrouter`, `anthropic`, or `gemini`), and returns a **Hook Beat**, **Payoff Shot**, and `6–8` distinct camera angles (`framing`, `action`, `vertical_safe`, `must`).
+- **Canvas output:** Saves extracted frame assets in Media Library, creates reusable `ShotInspiration` entries, and pins a **Shot-Angle Sheet** column with `shot_ref` cards onto the target Canvas board (automatically creating or reusing the Idea's linked Canvas board).
+
+---
+
+## Video Pacing & Style Brief (`WF04`)
+
+Inside the Canvas **Video Tools** panel, click **Analyze Reference Pacing (WF04)** on any workspace video or uploaded clip to pin a **`style_brief` card** onto the board:
+
+- **0-key deterministic baseline (always works):** Measures `Median Shot (s)`, `Tempo (BPM)` via pure-Python audio onset autocorrelation, `Hook Cut (s)`, `Payoff Cut (s)`, `Audio RMS / Peak (dBFS)`, and `Shots Analyzed` using local `ffmpeg` + `ffprobe`.
+- **Optional Vision AI layer (`llm`):** When an organization `llm` key is configured, also analyzes the 8-frame contact sheet for `Vibe`, `Transitions`, `Text Density (%)`, and `Framing Notes`.
+
+---
+
+## Weekly Trending Audio Radar (`WF05`)
+
+Open **Audio Radar** (`/workspace/<workspace_id>/audio/`) in the **PLAN** sidebar section:
+
+- **Weekly sweep + manual scan:** Queries `TikTok Short-Form Research` (`tikhub` or `apify`) across your workspace's configured `regions` (default `US`, `GB`, `FR`) and `niche_queries`, automatically filtering out generic original-audio labels across 8 languages.
+- **Deduplication & status tracking:** Ranks and deduplicates tracks per workspace (`TrendingAudioTrack`) with inline status switches (**Trending**, **Saved**, **Cleared**, **Used**) and filter tabs.
+- **Background schedule:** Enable `workflows.trending_audio.enabled` in **Workspace Settings → Workflows & Automations** so `StudioWorker` (`general` lane) runs `run_weekly_trending_audio` automatically for due workspaces.

@@ -44,6 +44,27 @@ FEATURE_REQUIREMENTS: dict[str, dict[str, Any]] = {
         "free_fallback": None,
         "description": "Search and import high-resolution stock photos from Unsplash.",
     },
+    "shot_angle_extractor": {
+        "label": "Shot-Angle Extractor",
+        "required_any": ["llm"],
+        "preferred": "llm",
+        "free_fallback": None,
+        "description": "Extract hook beat, payoff shot, and 6–8 reusable camera angles from a reference clip onto your Canvas.",
+    },
+    "style_pacing_analyzer": {
+        "label": "Video Pacing & Style Brief",
+        "required_any": ["llm"],
+        "preferred": "llm",
+        "free_fallback": "deterministic_pacing",
+        "description": "Measure shot cadence, tempo (BPM), and audio loudness, with optional BYOK Vision AI framing and vibe notes.",
+    },
+    "trending_audio_radar": {
+        "label": "Trending Audio Radar",
+        "required_any": ["tiktok_research"],
+        "preferred": "tiktok_research",
+        "free_fallback": None,
+        "description": "Discover trending non-original short-form audio tracks across your target regions and niches.",
+    },
 }
 
 

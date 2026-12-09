@@ -23,6 +23,7 @@
     const endpoints = readJsonScript("pp-board-endpoints", {});
     const providers = readJsonScript("pp-board-providers", []);
     const mediaAssets = readJsonScript("pp-board-media-assets", []);
+    const videoAssets = readJsonScript("pp-board-video-assets", []);
     const canEdit = Boolean(readJsonScript("pp-board-can-edit", false));
     const vp = (initial.board && initial.board.viewport) || {};
 
@@ -34,6 +35,7 @@
       endpoints: endpoints,
       providers: providers,
       mediaAssets: mediaAssets,
+      videoAssets: videoAssets,
       canEdit: canEdit,
 
       viewport: {
@@ -56,8 +58,15 @@
 
       unsortedOpen: false,
       shotDrawerOpen: false,
+      drawerTab: "shots",
       mediaPickerOpen: false,
       promoting: false,
+
+      videoToolsForm: { mediaAssetId: "", videoUrl: "" },
+      videoToolsFile: null,
+      videoToolsError: "",
+      extractingAngles: false,
+      analyzingPacing: false,
 
       editingItem: null,
       editForm: {
@@ -177,6 +186,7 @@
           link: "Link",
           swatch: "Color Swatch",
           subboard: "Sub-Board",
+          style_brief: "Style Brief",
         };
         return labels[kind] || "Card";
       },
@@ -917,6 +927,53 @@
           this.clipBlockedRemote = Boolean(err.data && err.data.blocked_remote);
         } finally {
           this.clipping = false;
+        }
+      },
+
+      async runShotAngleExtractor() {
+        if (this.extractingAngles || !this.canEdit) return;
+        this.extractingAngles = true;
+        this.videoToolsError = "";
+        try {
+          const fd = new FormData();
+          fd.append("board_id", this.board.id);
+          fd.append("response_format", "json");
+          if (this.videoToolsForm.mediaAssetId) fd.append("media_asset_id", this.videoToolsForm.mediaAssetId);
+          if (this.videoToolsFile) fd.append("file", this.videoToolsFile);
+          if (this.videoToolsForm.videoUrl) fd.append("video_url", this.videoToolsForm.videoUrl);
+          const data = await this.apiFetch(this.endpoints.extractAngles, { method: "POST", body: fd });
+          if (Array.isArray(data.items)) {
+            data.items.forEach((it) => this.items.push(it));
+          }
+          this.videoToolsFile = null;
+          if (this.$refs.videoToolFileInput) this.$refs.videoToolFileInput.value = "";
+          this.showToast(`Extracted ${data.angles_count || 0} shot angles onto canvas`);
+        } catch (err) {
+          this.videoToolsError = err.message || "Shot-angle extraction failed.";
+        } finally {
+          this.extractingAngles = false;
+        }
+      },
+
+      async runStylePacingAnalyzer() {
+        if (this.analyzingPacing || !this.canEdit) return;
+        this.analyzingPacing = true;
+        this.videoToolsError = "";
+        try {
+          const fd = new FormData();
+          fd.append("board_id", this.board.id);
+          if (this.videoToolsForm.mediaAssetId) fd.append("media_asset_id", this.videoToolsForm.mediaAssetId);
+          if (this.videoToolsFile) fd.append("file", this.videoToolsFile);
+          if (this.videoToolsForm.videoUrl) fd.append("video_url", this.videoToolsForm.videoUrl);
+          const data = await this.apiFetch(this.endpoints.analyzePacing, { method: "POST", body: fd });
+          if (data.item) this.items.push(data.item);
+          this.videoToolsFile = null;
+          if (this.$refs.videoToolFileInput) this.$refs.videoToolFileInput.value = "";
+          this.showToast("Pinned Style Brief card onto canvas");
+        } catch (err) {
+          this.videoToolsError = err.message || "Pacing analysis failed.";
+        } finally {
+          this.analyzingPacing = false;
         }
       },
 

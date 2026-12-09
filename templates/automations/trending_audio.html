@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Trending Audio Radar - {{ workspace.name }} - {{ brand.name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto w-full space-y-6 pb-8">
+    <div class="pp-hero-band p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <div class="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1">
+                <span>WF05</span>
+                <span>&middot;</span>
+                <span>Plan</span>
+            </div>
+            <h1 class="text-2xl font-bold text-stone-900" style="letter-spacing: -0.025em;">Trending Audio Radar</h1>
+            <p class="text-sm text-stone-600 mt-1">
+                Discover non-original trending short-form audio tracks across your target regions and creator niches.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            {% if audio_gate.allowed and can_edit %}
+            <form hx-post="{% url 'automations:trending_audio_scan' workspace_id=workspace.id %}"
+                  hx-target="#trending-audio-list"
+                  hx-swap="outerHTML"
+                  hx-indicator="#audio-scan-spinner"
+                  class="flex flex-wrap items-center gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="{{ status_filter }}">
+                <input type="text"
+                       name="niche_queries"
+                       placeholder="Optional niche query..."
+                       class="px-3 py-1.5 text-xs rounded-full border border-stone-200 bg-white text-stone-900 outline-none focus:border-stone-900 w-44 sm:w-52">
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer">
+                    <span>Scan Trending Audio</span>
+                    <span id="audio-scan-spinner" class="htmx-indicator text-[10px]">...</span>
+                </button>
+            </form>
+            {% elif not audio_gate.allowed %}
+                {% include "credentials/_gated_action.html" with gate=audio_gate button_label="Scan Trending Audio" %}
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex flex-wrap items-center gap-1.5 bg-white border border-stone-200 rounded-full p-1">
+            <a href="{% url 'automations:trending_audio' workspace_id=workspace.id %}?status=all"
+               class="px-3.5 py-1 rounded-full text-xs font-semibold transition-colors {% if status_filter == 'all' %}bg-stone-900 text-white{% else %}text-stone-600 hover:bg-stone-100{% endif %}">
+                All ({{ status_counts.all }})
+            </a>
+            <a href="{% url 'automations:trending_audio' workspace_id=workspace.id %}?status=trending"
+               class="px-3.5 py-1 rounded-full text-xs font-semibold transition-colors {% if status_filter == 'trending' %}bg-stone-900 text-white{% else %}text-stone-600 hover:bg-stone-100{% endif %}">
+                Trending ({{ status_counts.trending }})
+            </a>
+            <a href="{% url 'automations:trending_audio' workspace_id=workspace.id %}?status=saved"
+               class="px-3.5 py-1 rounded-full text-xs font-semibold transition-colors {% if status_filter == 'saved' %}bg-stone-900 text-white{% else %}text-stone-600 hover:bg-stone-100{% endif %}">
+                Saved ({{ status_counts.saved }})
+            </a>
+            <a href="{% url 'automations:trending_audio' workspace_id=workspace.id %}?status=cleared"
+               class="px-3.5 py-1 rounded-full text-xs font-semibold transition-colors {% if status_filter == 'cleared' %}bg-stone-900 text-white{% else %}text-stone-600 hover:bg-stone-100{% endif %}">
+                Cleared ({{ status_counts.cleared }})
+            </a>
+            <a href="{% url 'automations:trending_audio' workspace_id=workspace.id %}?status=used"
+               class="px-3.5 py-1 rounded-full text-xs font-semibold transition-colors {% if status_filter == 'used' %}bg-stone-900 text-white{% else %}text-stone-600 hover:bg-stone-100{% endif %}">
+                Used ({{ status_counts.used }})
+            </a>
+        </div>
+
+        <a href="{% url 'automations:workspace_settings' workspace_id=workspace.id %}"
+           class="text-xs font-semibold text-stone-600 hover:text-stone-900 underline underline-offset-2">
+            Configure Weekly Radar Regions &amp; Queries &rarr;
+        </a>
+    </div>
+
+    {% include "automations/partials/_trending_audio_list.html" %}
+</div>
+{% endblock %}

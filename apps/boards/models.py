@@ -116,6 +116,7 @@ class BoardItem(models.Model):
         LINK = "link", "Link"
         SWATCH = "swatch", "Color Swatch"
         SUBBOARD = "subboard", "Sub-Board"
+        STYLE_BRIEF = "style_brief", "Style Brief"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     board = models.ForeignKey(
