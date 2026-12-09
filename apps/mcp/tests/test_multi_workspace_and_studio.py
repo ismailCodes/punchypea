@@ -489,7 +489,7 @@ class TestStudioDomainToolsE2E:
         ok, _ = _call_tool(c, "update_board_item", {"board_id": board_id, "item_id": note_id, "title": "Updated Hook"})
         assert ok
 
-        # 2. Shot Inspiration Search + Clip with MediaAsset Palette Extraction
+        # 2. Shot Inspiration Search + Clip with MediaAsset
         ok, search_shots = _call_tool(c, "search_shot_inspiration", {"query": "neon", "provider": "curated"})
         assert ok and len(search_shots["results"]) >= 1
 
@@ -516,7 +516,8 @@ class TestStudioDomainToolsE2E:
         )
         assert ok
         assert clipped["board_item"]["kind"] == "shot_ref"
-        assert len(clipped["palette"]) >= 1
+        assert "palette" not in clipped
+        assert clipped["board_item"]["payload"]["meta"]["lighting"] == "Neon rim"
 
         # 3. Board -> Idea -> Promote to Draft Post -> Verify sa_x_unlisted NOT attached!
         ok, synced_idea = _call_tool(c, "board_to_idea", {"board_id": board_id, "group": "Production"})

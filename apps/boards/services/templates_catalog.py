@@ -13,8 +13,6 @@ from apps.boards.providers import get_provider
 from apps.composer.models import Idea, PlatformPost, Post, PostMedia
 from apps.social_accounts.models import SocialAccount
 
-from .palette import extract_color_palette, normalize_palette_entries
-
 BOARD_TEMPLATES: dict[str, dict[str, str]] = {
     "youtube_preproduction": {
         "key": "youtube_preproduction",
@@ -24,8 +22,8 @@ BOARD_TEMPLATES: dict[str, dict[str, str]] = {
     },
     "moodboard": {
         "key": "moodboard",
-        "name": "Visual Moodboard & Grade",
-        "tagline": "Freeform 2D canvas with connected shot references, lighting notes, and color swatches.",
+        "name": "Visual Moodboard & Lighting",
+        "tagline": "Freeform 2D canvas with connected shot references, lighting notes, and visual direction.",
         "badge": "Cinematography",
     },
     "blank": {
@@ -48,7 +46,7 @@ def _seed_moodboard_subboard(workspace, user, parent_board: Board) -> Board:
         parent_board=parent_board,
         created_by=user,
         title="Moodboard",
-        description="Visual references, composition notes, and color direction for filming.",
+        description="Visual references, composition, lighting, and framing direction for filming.",
         template_key="moodboard",
         viewport_json={"x": 0, "y": 0, "zoom": 1.0},
     )
@@ -70,26 +68,10 @@ def _seed_moodboard_subboard(workspace, user, parent_board: Board) -> Board:
         },
     )
 
-    BoardItem.objects.create(
-        board=moodboard,
-        kind=BoardItem.Kind.SWATCH,
-        title="Location Color Palette",
-        x=60,
-        y=190,
-        width=300,
-        height=230,
-        z_index=2,
-        payload_json={
-            "colors": normalize_palette_entries(["#213448", "#664224", "#4B745E", "#BDC0C5", "#F6E7CB"]),
-            "source_label": "Primary Location Grade",
-        },
-    )
-
     shot_items: list[BoardItem] = []
     coords = [(410, 60), (770, 140), (410, 420)]
     for idx, shot in enumerate(shots):
         sx, sy = coords[idx]
-        named_palette = normalize_palette_entries(shot.palette)
         item = BoardItem.objects.create(
             board=moodboard,
             kind=BoardItem.Kind.SHOT_REF,
@@ -98,13 +80,11 @@ def _seed_moodboard_subboard(workspace, user, parent_board: Board) -> Board:
             y=sy,
             width=310,
             height=300,
-            z_index=3 + idx,
+            z_index=2 + idx,
             payload_json={
                 "image_url": shot.image_url,
                 "provider": shot.provider,
                 "source_url": shot.source_url,
-                "palette": [c["hex"] for c in named_palette],
-                "palette_named": named_palette,
                 "meta": {
                     "film_source": shot.film_source,
                     "director_dp": shot.director_dp,
@@ -293,7 +273,7 @@ def _populate_youtube_preproduction(board: Board, user, *, idea: Idea | None = N
     col_mood = BoardItem.objects.create(
         board=board,
         kind=BoardItem.Kind.COLUMN,
-        title="3. Visual Moodboard & Grade",
+        title="3. Visual Moodboard & Lighting",
         x=740,
         y=60,
         width=300,
@@ -309,17 +289,6 @@ def _populate_youtube_preproduction(board: Board, user, *, idea: Idea | None = N
         position=0,
         payload_json={"icon": "moodboard"},
     )
-    BoardItem.objects.create(
-        board=board,
-        kind=BoardItem.Kind.SWATCH,
-        parent_column=col_mood,
-        title="Target Color Grade",
-        position=1,
-        payload_json={
-            "colors": normalize_palette_entries(["#0F172A", "#1E293B", "#4F46E5", "#F59E0B", "#E2E8F0"]),
-            "source_label": "Studio Palette",
-        },
-    )
 
     # Seed any existing Idea media attachments right into Visual Moodboard & Lighting column.
     if idea is not None:
@@ -329,25 +298,16 @@ def _populate_youtube_preproduction(board: Board, user, *, idea: Idea | None = N
         for idx, asset in enumerate(attached_assets):
             if not asset:
                 continue
-            palette = []
-            if asset.file and asset.is_image:
-                try:
-                    with asset.file.open("rb") as fp:
-                        palette = extract_color_palette(fp.read(), num_colors=5)
-                except Exception:
-                    palette = []
             BoardItem.objects.create(
                 board=board,
-                kind=BoardItem.Kind.SHOT_REF if palette else BoardItem.Kind.IMAGE,
+                kind=BoardItem.Kind.IMAGE,
                 parent_column=col_mood,
                 media_asset=asset,
                 title=asset.title or asset.filename,
-                position=2 + idx,
+                position=1 + idx,
                 payload_json={
                     "image_url": asset.file.url if asset.file else "",
-                    "palette": [c["hex"] for c in palette],
-                    "palette_named": palette,
-                    "meta": {"notes": f"Seeded from Idea: {idea.title}"},
+                    "caption": f"Seeded from Idea: {idea.title}",
                 },
             )
 
@@ -447,27 +407,12 @@ def _populate_moodboard_root(board: Board, user) -> None:
         height=130,
         z_index=1,
         payload_json={
-            "body": "Pin film stills from ShotDeck or FilmGrab, extract 5-color grading palettes, and link your shot flow.",
+            "body": "Pin film stills from ShotDeck or FilmGrab, note framing and lighting cues, and link your shot flow.",
             "variant": "callout",
-        },
-    )
-    BoardItem.objects.create(
-        board=board,
-        kind=BoardItem.Kind.SWATCH,
-        title="Hero Color Palette",
-        x=60,
-        y=220,
-        width=300,
-        height=230,
-        z_index=2,
-        payload_json={
-            "colors": normalize_palette_entries(["#0F172A", "#213448", "#4F46E5", "#F59E0B", "#E2E8F0"]),
-            "source_label": "Moodboard Grade",
         },
     )
     created: list[BoardItem] = []
     for idx, shot in enumerate(shots):
-        named = normalize_palette_entries(shot.palette)
         item = BoardItem.objects.create(
             board=board,
             kind=BoardItem.Kind.SHOT_REF,
@@ -476,13 +421,11 @@ def _populate_moodboard_root(board: Board, user) -> None:
             y=70 + idx * 40,
             width=310,
             height=300,
-            z_index=3 + idx,
+            z_index=2 + idx,
             payload_json={
                 "image_url": shot.image_url,
                 "provider": shot.provider,
                 "source_url": shot.source_url,
-                "palette": [c["hex"] for c in named],
-                "palette_named": named,
                 "meta": {
                     "film_source": shot.film_source,
                     "director_dp": shot.director_dp,

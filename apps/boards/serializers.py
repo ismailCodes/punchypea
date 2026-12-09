@@ -8,6 +8,40 @@ from django.db.models import Count
 from django.urls import reverse
 
 from apps.boards.models import Board, BoardEdge, BoardItem, ShotInspiration
+from apps.common.validators import is_valid_hex_color
+
+
+def normalize_swatch_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Validate and normalize manual Color Swatch card payloads using 6-digit hex colors."""
+    out = dict(payload)
+    if "colors" not in out:
+        return out
+    raw_colors = out["colors"]
+    if not isinstance(raw_colors, list):
+        raise ValueError("Swatch colors must be a list.")
+
+    normalized: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for entry in raw_colors:
+        hx = ""
+        label = ""
+        if isinstance(entry, str):
+            hx = entry.strip().upper()
+        elif isinstance(entry, dict):
+            hx = str(entry.get("hex") or "").strip().upper()
+            label = str(entry.get("name") or "").strip()[:60]
+        else:
+            raise ValueError("Each swatch color must be a hex string or {hex, name} object.")
+        if not hx:
+            continue
+        if not is_valid_hex_color(hx):
+            raise ValueError("Swatch colors must be 6-digit hex codes like #4F46E5.")
+        if hx in seen:
+            continue
+        seen.add(hx)
+        normalized.append({"hex": hx, "name": label or hx})
+    out["colors"] = normalized
+    return out
 
 
 def serialize_board_summary(board: Board) -> dict[str, Any]:
@@ -91,7 +125,6 @@ def serialize_shot_inspiration(shot: ShotInspiration) -> dict[str, Any]:
         "source_url": shot.source_url,
         "image_url": img_url,
         "media_asset_id": str(shot.media_asset_id) if shot.media_asset_id else None,
-        "palette": shot.palette_json or [],
         "meta": meta,
         "tags": shot.tags or [],
         "created_at": shot.created_at.isoformat() if shot.created_at else "",

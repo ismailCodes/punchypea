@@ -4,7 +4,7 @@ Models:
     Board - Workspace-scoped freeform 2D canvas, optionally nested under a parent board or linked to an Idea.
     BoardItem - Canvas cards (note, column, checklist, image, shot_ref, link, swatch, subboard).
     BoardEdge - Visual SVG connector arrows linking items inside a Board.
-    ShotInspiration - Reusable workspace library of clipped shot frames, palettes, and cinematography notes.
+    ShotInspiration - Reusable workspace library of clipped shot frames and cinematography notes.
 """
 
 import uuid
@@ -246,7 +246,7 @@ class BoardEdge(models.Model):
 
 
 class ShotInspiration(models.Model):
-    """Saved shot reference with color grading palette and cinematography metadata."""
+    """Saved shot reference with cinematography metadata."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     workspace = models.ForeignKey(

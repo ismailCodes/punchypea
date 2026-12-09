@@ -22,8 +22,13 @@ from apps.members.decorators import require_permission
 
 from .models import Board, BoardEdge, BoardItem, ShotInspiration
 from .providers import list_providers, search_provider
-from .serializers import serialize_board_state, serialize_edge, serialize_item, serialize_shot_inspiration
-from .services.palette import extract_color_palette
+from .serializers import (
+    normalize_swatch_payload,
+    serialize_board_state,
+    serialize_edge,
+    serialize_item,
+    serialize_shot_inspiration,
+)
 from .services.shot_clipper import ShotClipError, clip_shot_to_workspace
 from .services.templates_catalog import (
     create_board_from_template,
@@ -347,6 +352,11 @@ def item_create(request, workspace_id, board_id):
         payload = {}
     if not isinstance(payload, dict):
         return JsonResponse({"error": "payload must be an object."}, status=400)
+    if kind == BoardItem.Kind.SWATCH:
+        try:
+            payload = normalize_swatch_payload(payload)
+        except ValueError as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
 
     default_widths = {
         BoardItem.Kind.COLUMN: 300.0,
@@ -369,7 +379,7 @@ def item_create(request, workspace_id, board_id):
     elif not title and kind == BoardItem.Kind.CHECKLIST:
         title = "Checklist"
     elif not title and kind == BoardItem.Kind.SWATCH:
-        title = "Color Palette"
+        title = "Color Swatch"
 
     is_unsorted = bool(data.get("is_unsorted", False))
     if is_unsorted:
@@ -482,7 +492,13 @@ def item_update(request, workspace_id, board_id, item_id):
     if "payload" in data:
         if not isinstance(data["payload"], dict):
             return JsonResponse({"error": "payload must be an object."}, status=400)
-        item.payload_json = data["payload"]
+        next_payload = data["payload"]
+        if item.kind == BoardItem.Kind.SWATCH:
+            try:
+                next_payload = normalize_swatch_payload(next_payload)
+            except ValueError as exc:
+                return JsonResponse({"error": str(exc)}, status=400)
+        item.payload_json = next_payload
 
     if "is_unsorted" in data:
         item.is_unsorted = bool(data["is_unsorted"])
@@ -525,60 +541,6 @@ def item_update(request, workspace_id, board_id, item_id):
 
     sub_counts = {str(item.target_board_id): item.target_board.items.count()} if item.target_board_id else None
     return JsonResponse({"ok": True, "item": serialize_item(item, subboard_counts=sub_counts)})
-
-
-@login_required
-@require_permission("create_posts")
-@require_POST
-def item_extract_palette(request, workspace_id, board_id, item_id):
-    """Extract a 5-color grading palette from an item's attached MediaAsset and optionally spawn a Swatch card."""
-    workspace = _get_workspace_or_404(request, workspace_id)
-    board = get_object_or_404(Board, id=board_id, workspace=workspace, is_archived=False)
-    item = get_object_or_404(BoardItem.objects.select_related("media_asset"), id=item_id, board=board)
-
-    palette: list[dict[str, str]] = []
-    if item.media_asset and item.media_asset.file:
-        with contextlib.suppress(Exception), item.media_asset.file.open("rb") as fp:
-            palette = extract_color_palette(fp.read(), num_colors=5)
-
-    if not palette:
-        existing_named = (item.payload_json or {}).get("palette_named") or []
-        if existing_named:
-            palette = existing_named
-
-    if not palette:
-        return JsonResponse({"error": "No image bytes available on this item to extract a palette."}, status=400)
-
-    payload = dict(item.payload_json or {})
-    payload["palette"] = [c["hex"] for c in palette]
-    payload["palette_named"] = palette
-    item.payload_json = payload
-    item.save(update_fields=["payload_json", "updated_at"])
-
-    swatch_item = None
-    data = _parse_json_body(request) or {}
-    if data.get("spawn_swatch"):
-        max_z = board.items.aggregate(m=Max("z_index"))["m"] or 1
-        swatch_item = BoardItem.objects.create(
-            board=board,
-            kind=BoardItem.Kind.SWATCH,
-            title=f"{item.title or 'Frame'} Palette"[:255],
-            x=item.x + item.width + 24,
-            y=item.y,
-            width=280,
-            height=220,
-            z_index=max_z + 1,
-            payload_json={"colors": palette, "source_label": item.title or "Extracted Grade"},
-        )
-
-    return JsonResponse(
-        {
-            "ok": True,
-            "palette": palette,
-            "item": serialize_item(item),
-            "swatch_item": serialize_item(swatch_item) if swatch_item else None,
-        }
-    )
 
 
 @login_required
@@ -682,11 +644,6 @@ def shot_clip(request, workspace_id):
     if request.content_type and "multipart/form-data" in request.content_type:
         data: dict[str, Any] = request.POST.dict()
         uploaded_file = request.FILES.get("file")
-        raw_palette = data.get("palette")
-        preset_palette = []
-        if raw_palette:
-            with contextlib.suppress(ValueError, TypeError):
-                preset_palette = json.loads(raw_palette)
         meta = {
             "film_source": data.get("film_source", ""),
             "director_dp": data.get("director_dp", ""),
@@ -703,7 +660,6 @@ def shot_clip(request, workspace_id):
             return JsonResponse({"error": "Invalid JSON body."}, status=400)
         data = parsed
         uploaded_file = None
-        preset_palette = data.get("palette") if isinstance(data.get("palette"), list) else []
         meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
 
     board = None
@@ -730,7 +686,6 @@ def shot_clip(request, workspace_id):
             uploaded_file=uploaded_file,
             media_asset_id=str(data.get("media_asset_id") or ""),
             metadata=meta,
-            preset_palette=preset_palette,
             x=x_val,
             y=y_val,
             parent_column_id=str(data.get("parent_column_id") or ""),
@@ -747,7 +702,6 @@ def shot_clip(request, workspace_id):
             "ok": True,
             "inspiration": serialize_shot_inspiration(clip_res.inspiration),
             "item": serialize_item(clip_res.board_item) if clip_res.board_item else None,
-            "palette": clip_res.palette,
             "notice": clip_res.notice,
         },
         status=201,

@@ -19,7 +19,7 @@ PunchyPea already ships a strong Agent API & MCP v1 foundation:
    - `apps/mcp/tools.py` emits no MCP `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
    - Only 20 tools exist (`list_accounts`, posts/drafts, media, analytics, inbox). There are **zero** MCP tools for:
      - **Workspaces & Cross-Workspace Navigation** (`apps/workspaces`, `apps/organizations`)
-     - **Visual Canvas & Shot Inspiration** (`apps/boards`: boards, templates, cards/columns/notes/checklists/swatches/sub-boards, SVG connectors, shot provider search, 1-click Shot Clipper + 5-color palette extraction, board-to-post promotion, Idea <-> Canvas round-trip)
+     - **Visual Canvas & Shot Inspiration** (`apps/boards`: boards, templates, cards/columns/notes/checklists/swatches/sub-boards, SVG connectors, shot provider search, 1-click Shot Clipper, board-to-post promotion, Idea <-> Canvas round-trip)
      - **Ideas & Draft Editing** (`apps/composer`: `IdeaGroup`, `Idea`, `IDEA_GATE_*` readiness gate, `Post` editing parity with REST `PATCH /posts/{id}`)
      - **Calendar & Queues** (`apps/calendar`: `CustomCalendarEvent`, `Queue`, `PostingSlot`, agenda)
      - **Approvals** (`apps/approvals`: `submit_for_review`, `approve_post`, `request_changes`, `reject_post`, `request_hold`, `resume_hold`, `PostComment`)
@@ -109,9 +109,9 @@ Every tool sets explicit MCP `2025-03-26` annotations (`readOnlyHint`, `destruct
   - `punchypea://workspaces/{workspace_id}/intelligence` (`application/json`)
 
 ### 3.3 MCP Prompts (`prompts/list`, `prompts/get`)
-1. `plan_video_from_brief` (`topic`, optional `workspace_slug`, `target_platform`) — Orchestrates workspace inspection -> `youtube_preproduction` Visual Canvas creation -> shot inspiration + 5-color palette clipping -> beat sheet + shot list -> optional Composer draft handoff.
+1. `plan_video_from_brief` (`topic`, optional `workspace_slug`, `target_platform`) — Orchestrates workspace inspection -> `youtube_preproduction` Visual Canvas creation -> shot inspiration clipping with framing and lighting notes -> beat sheet + shot list -> optional Composer draft handoff.
 2. `weekly_cross_workspace_roundup` (optional `days`, `focus`) — Produces an executive producer briefing across all accessible workspaces (upcoming calendar, pending approvals, unread inbox, analytics deltas).
-3. `build_shot_moodboard` (`concept`, optional `visual_mood`, `workspace_slug`) — Builds a cinematography moodboard canvas with multi-provider frame searches, clipped color swatches, and SVG flow edges.
+3. `build_shot_moodboard` (`concept`, optional `visual_mood`, `workspace_slug`) — Builds a cinematography moodboard canvas with multi-provider frame searches, framing and lens references, lighting notes, and SVG flow edges.
 4. `repurpose_top_post` (optional `post_id`, `target_platforms`, `workspace_slug`) — Audits top-performing content and adapts copy/media to target channel capability constraints (`char_limit`, `escaped_chars`, `requires_video`).
 5. `triage_approvals_and_inbox` (optional `workspace_slug`) — Summarizes pending approvals and unread inbox items and stages human-reviewable reply drafts.
 

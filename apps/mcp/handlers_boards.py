@@ -13,6 +13,7 @@ from apps.api.scoping import WorkspaceScope
 from apps.boards.models import Board, BoardEdge, BoardItem
 from apps.boards.providers import get_provider, list_providers, search_provider
 from apps.boards.serializers import (
+    normalize_swatch_payload,
     serialize_board_state,
     serialize_board_summary,
     serialize_edge,
@@ -458,6 +459,11 @@ def _create_board_item(args: dict, context: dict[str, Any]) -> dict:
     payload = args.get("payload") if args.get("payload") is not None else {}
     if not isinstance(payload, dict):
         raise JsonRpcError(INVALID_PARAMS, "payload must be an object")
+    if kind == BoardItem.Kind.SWATCH:
+        try:
+            payload = normalize_swatch_payload(payload)
+        except ValueError as exc:
+            raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
 
     default_widths = {
         BoardItem.Kind.COLUMN: 300.0,
@@ -476,7 +482,7 @@ def _create_board_item(args: dict, context: dict[str, Any]) -> dict:
         BoardItem.Kind.COLUMN: "New Column",
         BoardItem.Kind.SUBBOARD: "New Sub-Board",
         BoardItem.Kind.CHECKLIST: "Checklist",
-        BoardItem.Kind.SWATCH: "Color Palette",
+        BoardItem.Kind.SWATCH: "Color Swatch",
     }
     if not title:
         title = default_titles.get(kind, "")
@@ -606,7 +612,13 @@ def _update_board_item(args: dict, context: dict[str, Any]) -> dict:
     if "payload" in args:
         if not isinstance(args["payload"], dict):
             raise JsonRpcError(INVALID_PARAMS, "payload must be an object")
-        item.payload_json = args["payload"]
+        next_payload = args["payload"]
+        if item.kind == BoardItem.Kind.SWATCH:
+            try:
+                next_payload = normalize_swatch_payload(next_payload)
+            except ValueError as exc:
+                raise JsonRpcError(INVALID_PARAMS, str(exc)) from exc
+        item.payload_json = next_payload
     if "is_unsorted" in args:
         item.is_unsorted = bool(args["is_unsorted"])
         if item.is_unsorted:
@@ -1038,7 +1050,6 @@ def _clip_shot_to_board(args: dict, context: dict[str, Any]) -> dict:
         parse_uuid(args["parent_column_id"], "parent_column_id")
 
     meta = args.get("meta") if isinstance(args.get("meta"), dict) else {}
-    palette = args.get("palette") if isinstance(args.get("palette"), list) else None
     tags = parse_tags_list(args)
 
     try:
@@ -1053,7 +1064,6 @@ def _clip_shot_to_board(args: dict, context: dict[str, Any]) -> dict:
             image_url=str(args.get("image_url") or "").strip(),
             media_asset_id=str(args.get("media_asset_id") or "").strip(),
             metadata=meta,
-            preset_palette=palette,
             tags=tags,
             x=args.get("x"),
             y=args.get("y"),
@@ -1067,7 +1077,6 @@ def _clip_shot_to_board(args: dict, context: dict[str, Any]) -> dict:
         {
             "inspiration": serialize_shot_inspiration(result.inspiration),
             "board_item": serialize_item(result.board_item) if result.board_item else None,
-            "palette": result.palette,
             "notice": result.notice,
         }
     )
@@ -1077,11 +1086,11 @@ register_tool(
     Tool(
         name="clip_shot_to_board",
         category="shots",
-        title="Clip Shot & Palette to Board",
+        title="Clip Shot to Board",
         description=(
             "Save a cinematography reference shot (from an image URL, MediaAsset ID, or search result) "
             "into the workspace Shot Inspiration library and optionally drop it directly onto a Visual Canvas board "
-            "with extracted 5-color grading palette. Requires create_posts."
+            "with framing, lighting, lens, and set notes. Requires create_posts."
         ),
         input_schema={
             "type": "object",
@@ -1099,7 +1108,6 @@ register_tool(
                     "type": "object",
                     "description": "Cinematography metadata: {film_source, director_dp, framing, lighting, lens, camera_motion, notes, attribution}.",
                 },
-                "palette": {"type": "array", "items": {"type": "string"}},
                 "tags": {"type": "array", "items": {"type": "string"}},
                 "x": {"type": "number"},
                 "y": {"type": "number"},

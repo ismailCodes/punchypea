@@ -11,13 +11,30 @@ from typing import Any
 
 from .base import ShotProvider, ShotSearchResponse, ShotSearchResult
 
+_DEFAULT_SVG_COLORS: tuple[str, str, str, str, str] = ("#0F172A", "#1E293B", "#4F46E5", "#F59E0B", "#E2E8F0")
 
-def _svg_data_uri(title: str, framing: str, lighting: str, palette: list[str]) -> str:
-    c0 = palette[0] if len(palette) > 0 else "#0F172A"
-    c1 = palette[1] if len(palette) > 1 else "#1E293B"
-    c2 = palette[2] if len(palette) > 2 else "#4F46E5"
-    c3 = palette[3] if len(palette) > 3 else "#F59E0B"
-    c4 = palette[4] if len(palette) > 4 else "#E2E8F0"
+# Explicit background gradient & keylight accents per curated shot card (visual preview only).
+_SVG_THEMES: dict[str, tuple[str, str, str, str, str]] = {
+    "curated-desk-glow": ("#0B1220", "#1E293B", "#2D4C64", "#38BDF8", "#CBD5E1"),
+    "curated-screen-reflection": ("#0F172A", "#1E3A5F", "#475569", "#94A3B8", "#E2E8F0"),
+    "curated-macro-notebook": ("#1C140D", "#4A3219", "#8B5E34", "#D4A373", "#F6E7CB"),
+    "curated-office-layers": ("#1A2228", "#334E58", "#6B5E3A", "#C89B54", "#EAE4D7"),
+    "curated-kitchen-chore": ("#1E252B", "#3B4A4E", "#6B7C7E", "#A7B3B2", "#E5E7EB"),
+    "curated-dusk-car": ("#0A101D", "#1E2D44", "#364F6B", "#718096", "#F6AD55"),
+    "curated-neon-cyber": ("#090D16", "#1E1B4B", "#0EA5E9", "#EC4899", "#E0E7FF"),
+    "curated-golden-walk": ("#2D1B12", "#6C3B22", "#B45309", "#F59E0B", "#FEF3C7"),
+    "curated-whitewall-minimal": ("#1E293B", "#475569", "#94A3B8", "#CBD5E1", "#F8FAFC"),
+    "curated-bts-rig": ("#111827", "#374151", "#6B7280", "#10B981", "#F3F4F6"),
+}
+
+
+def _svg_data_uri(
+    title: str,
+    framing: str,
+    lighting: str,
+    colors: tuple[str, str, str, str, str] | None = None,
+) -> str:
+    c0, c1, c2, c3, c4 = colors or _DEFAULT_SVG_COLORS
     safe_title = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     safe_meta = f"{framing} · {lighting}".replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
@@ -43,13 +60,6 @@ def _svg_data_uri(title: str, framing: str, lighting: str, palette: list[str]) -
   <line x1="44" y1="222" x2="596" y2="222" stroke="{c4}" stroke-opacity="0.14" stroke-dasharray="4 6"/>
   <text x="28" y="256" fill="{c4}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" opacity="0.88">{safe_meta}</text>
   <text x="28" y="286" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="700">{safe_title}</text>
-  <g transform="translate(28, 298)">
-    <rect x="0" y="0" width="24" height="10" rx="2" fill="{c0}" stroke="#FFFFFF" stroke-opacity="0.25"/>
-    <rect x="28" y="0" width="24" height="10" rx="2" fill="{c1}" stroke="#FFFFFF" stroke-opacity="0.25"/>
-    <rect x="56" y="0" width="24" height="10" rx="2" fill="{c2}" stroke="#FFFFFF" stroke-opacity="0.25"/>
-    <rect x="84" y="0" width="24" height="10" rx="2" fill="{c3}" stroke="#FFFFFF" stroke-opacity="0.25"/>
-    <rect x="112" y="0" width="24" height="10" rx="2" fill="{c4}" stroke="#FFFFFF" stroke-opacity="0.25"/>
-  </g>
 </svg>"""
     b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
     return f"data:image/svg+xml;base64,{b64}"
@@ -65,7 +75,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Low-Key Practical / Cool Cyan Glow",
         "lens": "35mm f/1.8",
         "camera_motion": "Locked Tripod / Subtle Slider",
-        "palette": ["#0B1220", "#1E293B", "#2D4C64", "#38BDF8", "#CBD5E1"],
         "notes": "Kill overhead room lights; motivate face key from display + soft tube rim behind shoulder.",
     },
     {
@@ -77,7 +86,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Dark Room / Practical Monitor",
         "lens": "50mm f/2.0",
         "camera_motion": "Static",
-        "palette": ["#0F172A", "#1E3A5F", "#475569", "#94A3B8", "#E2E8F0"],
         "notes": "Position camera at 35° against monitor glass to layer subject's expression over UI workspace.",
     },
     {
@@ -89,7 +97,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Warm Practical Lamp (3200K)",
         "lens": "85mm Macro / Tube",
         "camera_motion": "Handheld Micro-Drift",
-        "palette": ["#1C140D", "#4A3219", "#8B5E34", "#D4A373", "#F6E7CB"],
         "notes": "Shoot at f/2.8 for shallow focal plane sliding across handwritten script beats.",
     },
     {
@@ -101,7 +108,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Mixed Daylight Window + Warm Practical",
         "lens": "24mm f/2.8",
         "camera_motion": "Slow Lateral Dolly",
-        "palette": ["#1A2228", "#334E58", "#6B5E3A", "#C89B54", "#EAE4D7"],
         "notes": "Place monitors or desk lamp in foreground bokeh to frame subject on rule-of-thirds intersection.",
     },
     {
@@ -113,7 +119,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Soft Diffused Daylight + Specular Water",
         "lens": "35mm f/2.8",
         "camera_motion": "Locked Overhead",
-        "palette": ["#1E252B", "#3B4A4E", "#6B7C7E", "#A7B3B2", "#E5E7EB"],
         "notes": "Use 45° overhead angle while washing dishes to visually anchor 'boring task' ideation voiceover.",
     },
     {
@@ -125,7 +130,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Blue Hour / Practical Streetlights",
         "lens": "35mm",
         "camera_motion": "Suction Mount / Handheld",
-        "palette": ["#0A101D", "#1E2D44", "#364F6B", "#718096", "#F6AD55"],
         "notes": "Polarizer cuts half the glare while leaving passing sky reflections across the glass.",
     },
     {
@@ -137,7 +141,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Neon Practical / Hard Edge Rim",
         "lens": "50mm f/1.4",
         "camera_motion": "Slow Push-In",
-        "palette": ["#090D16", "#1E1B4B", "#0EA5E9", "#EC4899", "#E0E7FF"],
         "notes": "Keep key 45° off-axis in cool cyan and run low-output magenta kicker behind ear.",
     },
     {
@@ -149,7 +152,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Golden Hour Backlight",
         "lens": "24–70mm @ 35mm",
         "camera_motion": "Gimbal Lead Tracking",
-        "palette": ["#2D1B12", "#6C3B22", "#B45309", "#F59E0B", "#FEF3C7"],
         "notes": "Shoot 30 minutes before sunset with subject between lens and sun; let flare bloom highlights.",
     },
     {
@@ -161,7 +163,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Large Softbox / Sheer Curtain",
         "lens": "50mm f/2.0",
         "camera_motion": "Static Tripod",
-        "palette": ["#1E293B", "#475569", "#94A3B8", "#CBD5E1", "#F8FAFC"],
         "notes": "Leave 65% clean wall space for on-screen chapter titles or kinetic script callouts.",
     },
     {
@@ -173,7 +174,6 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
         "lighting": "Overhead Studio Soft + Flagged Shadow",
         "lens": "20mm f/1.8",
         "camera_motion": "Handheld B-Cam",
-        "palette": ["#111827", "#374151", "#6B7280", "#10B981", "#F3F4F6"],
         "notes": "Capture wide rig angle showing key light + C-stand + flag setup before cutting to hero A-cam.",
     },
 ]
@@ -182,9 +182,7 @@ _CURATED_SHOTS: list[dict[str, Any]] = [
 class CuratedCatalogProvider(ShotProvider):
     slug = "curated"
     name = "Open Cinematography Deck"
-    description = (
-        "Built-in zero-account lighting, framing, and color-grade reference library that works completely offline."
-    )
+    description = "Built-in zero-account lighting, framing, and lens reference library that works completely offline."
     requires_account = False
     supports_live_api = True
     homepage_url = ""
@@ -213,7 +211,7 @@ class CuratedCatalogProvider(ShotProvider):
             if lighting_f and lighting_f not in item["lighting"].lower():
                 continue
 
-            svg_uri = _svg_data_uri(item["title"], item["framing"], item["lighting"], item["palette"])
+            svg_uri = _svg_data_uri(item["title"], item["framing"], item["lighting"], _SVG_THEMES.get(item["id"]))
             matched.append(
                 ShotSearchResult(
                     id=item["id"],
@@ -227,7 +225,6 @@ class CuratedCatalogProvider(ShotProvider):
                     lighting=item["lighting"],
                     lens=item["lens"],
                     camera_motion=item["camera_motion"],
-                    palette=list(item["palette"]),
                     attribution="PunchyPea Open Cinematography Deck",
                     notes=item["notes"],
                 )

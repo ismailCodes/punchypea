@@ -29,7 +29,7 @@ export default defineConfig({
       {
         property: 'og:description',
         content:
-          'Self-hosted pre-production moodboards, 5-color shot clipping, Ideas Kanban, 11-platform direct APIs, passwordless client portal, and 58-tool MCP 2025-03-26 server.'
+          'Self-hosted pre-production moodboards, shot reference clipping, Ideas Kanban, 11-platform direct APIs, passwordless client portal, and 58-tool MCP 2025-03-26 server.'
       }
     ]
   ],

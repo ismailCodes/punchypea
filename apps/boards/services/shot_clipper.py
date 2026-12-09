@@ -1,8 +1,7 @@
-"""1-Click Shot Clipper service: SSRF-safe URL fetch, file drop, Media Library pick & palette extraction."""
+"""1-Click Shot Clipper service: SSRF-safe URL fetch, file drop, and Media Library pick."""
 
 from __future__ import annotations
 
-import contextlib
 import html
 import re
 from dataclasses import dataclass
@@ -19,8 +18,6 @@ from apps.common.validators import is_safe_url
 from apps.media_library.models import MediaAsset
 from apps.media_library.quotas import StorageQuotaExceededError
 from apps.media_library.services import create_asset
-
-from .palette import extract_color_palette, normalize_palette_entries
 
 MAX_REMOTE_IMAGE_BYTES = 15 * 1024 * 1024
 MAX_REMOTE_HTML_BYTES = 512 * 1024
@@ -54,7 +51,6 @@ class ShotClipError(Exception):
 class ShotClipResult:
     inspiration: ShotInspiration
     board_item: BoardItem | None
-    palette: list[dict[str, str]]
     notice: str = ""
 
 
@@ -175,14 +171,13 @@ def clip_shot_to_workspace(
     uploaded_file=None,
     media_asset_id: str = "",
     metadata: dict[str, Any] | None = None,
-    preset_palette: list[Any] | None = None,
     tags: list[str] | None = None,
     x: float | None = None,
     y: float | None = None,
     parent_column_id: str = "",
     allow_metadata_only: bool = False,
 ) -> ShotClipResult:
-    """Clip a shot still (upload, media library asset, or public URL), extract its 5-color palette,
+    """Clip a shot still (upload, media library asset, or public URL),
     store a reusable ShotInspiration, and optionally place a ``shot_ref`` card onto ``board``.
     """
     meta = dict(metadata or {})
@@ -194,8 +189,6 @@ def clip_shot_to_workspace(
     clean_image_url = raw_image_url if is_data_uri else raw_image_url[:500]
 
     asset: MediaAsset | None = None
-    image_bytes: bytes | None = None
-    palette: list[dict[str, str]] = normalize_palette_entries(preset_palette)
     notice = ""
 
     if media_asset_id:
@@ -212,9 +205,6 @@ def clip_shot_to_workspace(
         clean_image_url = asset.file.url if asset.file else clean_image_url
         if not title and (asset.title or asset.filename):
             clean_title = (asset.title or asset.filename)[:255]
-        if asset.file:
-            with contextlib.suppress(Exception), asset.file.open("rb") as fp:
-                image_bytes = fp.read()
 
     elif uploaded_file is not None:
         try:
@@ -239,19 +229,15 @@ def clip_shot_to_workspace(
             raise ShotClipError(msg, status_code=400) from exc
 
         clean_image_url = asset.file.url if asset.file else ""
-        with contextlib.suppress(Exception), asset.file.open("rb") as fp:
-            image_bytes = fp.read()
 
-    elif clean_image_url.startswith("data:image/svg+xml"):
-        # Built-in curated SVG archetypes carry their palette directly.
-        if not palette:
-            palette = normalize_palette_entries(["#0F172A", "#1E293B", "#4F46E5", "#F59E0B", "#E2E8F0"])
+    elif is_data_uri:
+        # Built-in curated SVG archetypes are preserved via preview_data_uri without remote fetch.
+        pass
 
     elif clean_image_url or clean_source_url:
         fetch_target = clean_image_url or clean_source_url
         try:
             img_bytes, img_ctype, resolved_img_url, page_title = _fetch_image_from_url(fetch_target)
-            image_bytes = img_bytes
             clean_image_url = resolved_img_url[:500]
             if not title and page_title:
                 clean_title = page_title[:255]
@@ -275,7 +261,7 @@ def clip_shot_to_workspace(
                 asset.save(update_fields=["source", "source_url", "processing_status", "updated_at"])
                 clean_image_url = asset.file.url if asset.file else clean_image_url
             except (StorageQuotaExceededError, ValidationError):
-                # Keep remote image URL + extracted palette even if local asset import fails/exceeds quota.
+                # Keep remote image URL even if local asset import fails/exceeds quota.
                 asset = None
         except ShotClipError as exc:
             if exc.blocked_remote and allow_metadata_only:
@@ -285,11 +271,6 @@ def clip_shot_to_workspace(
                 raise
     elif not allow_metadata_only:
         raise ShotClipError("Provide an image upload, Media Library asset, or public URL.", status_code=400)
-
-    if image_bytes:
-        extracted = extract_color_palette(image_bytes, num_colors=5)
-        if extracted:
-            palette = extracted
 
     meta_payload = {
         "film_source": str(meta.get("film_source") or "").strip(),
@@ -313,7 +294,7 @@ def clip_shot_to_workspace(
         source_url=clean_source_url,
         image_url="" if (is_data_uri or clean_image_url.startswith("/")) else clean_image_url[:500],
         media_asset=asset,
-        palette_json=palette,
+        palette_json=[],
         metadata_json=meta_payload,
         tags=list(tags or []),
     )
@@ -347,8 +328,6 @@ def clip_shot_to_workspace(
                 "image_url": card_image_url,
                 "provider": clean_provider,
                 "source_url": clean_source_url,
-                "palette": [c["hex"] for c in palette],
-                "palette_named": palette,
                 "meta": inspiration.metadata_json,
             },
         )
@@ -356,6 +335,5 @@ def clip_shot_to_workspace(
     return ShotClipResult(
         inspiration=inspiration,
         board_item=board_item,
-        palette=palette,
         notice=notice,
     )

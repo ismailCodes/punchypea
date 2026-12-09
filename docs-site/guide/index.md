@@ -10,7 +10,7 @@ Every production inside PunchyPea moves cleanly across connected stages:
 
 ```text
 Shot Inspiration (Open Deck / FilmGrab / ShotDeck / Unsplash)
-   └─► 1-Click Shot Clipper (5-color Pillow palette)
+   └─► 1-Click Shot Clipper (Media Library + framing/lighting/lens notes)
          └─► Visual Canvas (2D dot-grid boards, columns, beat sheets, SVG arrows)
                ▲   │
   Open Canvas  │   ▼  Promote to Post / Board to Idea
@@ -31,7 +31,7 @@ Every stage in that flow is also addressable by external AI assistants over [MCP
 - Even a workspace with **0 connected social accounts** is immediately usable for Visual Canvas pre-production, Ideas Kanban planning, Media Library organization, custom calendar milestones, and scoped MCP agent automation.
 
 ### 2. Built for Creators, Agencies, and Self-Hosters
-- **Creators & video producers:** Pair a Milanote-style spatial **Visual Canvas** with cinematography **Shot Inspiration** and **5-color palette extraction**, then promote approved cuts directly into the Composer and track YouTube `publishAt` dates with `sync_youtube_schedule`.
+- **Creators & video producers:** Pair a Milanote-style spatial **Visual Canvas** with cinematography **Shot Inspiration** and the **1-Click Shot Clipper** (saving reference stills with framing, lighting, lens, and set notes into your Media Library), then promote approved cuts directly into the Composer and track YouTube `publishAt` dates with `sync_youtube_schedule`.
 - **Boutique agencies:** Govern teams across **6 built-in roles** and **13 granular permissions**, route drafts through **Internal + Client** approval stages, stream **720p review proxies** over `HTTP 206`, and send **30-day passwordless magic links** to external reviewers.
 - **AI-first teams:** Connect **Claude Desktop** via native **OAuth 2.1 + PKCE**, or generate scoped `bb_studio_` keys for **Claude Code, Cursor, Codex, and Antigravity** spanning one, selected, or all accessible workspaces across **58 tools**.
 
@@ -53,5 +53,5 @@ Every core studio surface—including the Kanban Ideas board, 2D Visual Canvas, 
 ## Next Steps
 
 - [Workspaces & Roles](/guide/workspaces-and-roles) — Set up organizations, workspaces, built-in/custom roles, and permissions.
-- [Visual Canvas & Shot Studio](/guide/visual-canvas) — Build your first pre-production moodboard and extract 5-color palettes.
+- [Visual Canvas & Shot Studio](/guide/visual-canvas) — Build your first pre-production moodboard and clip shot references with camera and lighting notes.
 - [Docker Compose Quickstart](/technical/docker-quickstart) — Boot the full stack locally or on a VPS in minutes.

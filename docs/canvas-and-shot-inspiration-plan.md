@@ -4,8 +4,8 @@
 
 Modern video creators and social media teams plan campaigns across two complementary modes before hitting **Record** or **Publish**:
 
-1. **Spatial Pre-Production Canvas (Milanote workflow):** A calm, tactile 2D dot-grid workspace where hooks, script beats, moodboards, reference stills, color palettes, shot lists, gear checklists, audio cues, and nested sub-boards live side by side and link with visual connector arrows.
-2. **Cinematography Shot Inspiration (ShotDeck & open-catalog workflow):** Rapidly searching film and photography frames by angle, lighting, framing, and mood, then clipping chosen references directly onto a moodboard with color-grading swatches and camera/lighting notes to replicate on set.
+1. **Spatial Pre-Production Canvas (Milanote workflow):** A calm, tactile 2D dot-grid workspace where hooks, script beats, moodboards, reference stills, manual hex color swatches, shot lists, gear checklists, audio cues, and nested sub-boards live side by side and link with visual connector arrows.
+2. **Cinematography Shot Inspiration (ShotDeck & open-catalog workflow):** Rapidly searching film and photography frames by angle, lighting, framing, and mood, then clipping chosen references directly onto a moodboard with framing, lens, and camera/lighting notes to replicate on set.
 
 PunchyPea already has a **Kanban Idea Board** and **Media Library** (`apps/composer`, `apps/media_library`), plus a multi-platform **Post Composer**. Adding a native **`apps/boards`** Visual Canvas & Shot Inspiration Studio bridges the gap between raw inspiration and scheduled social posts—without third-party SaaS lock-in.
 
@@ -22,10 +22,10 @@ Inspecting live pre-production boards (including YCImaging's 4-stage creator wor
   - **Note** (freeform card, quote/callout variant, or heading label)
   - **Column** (vertical container drop-zone that auto-stacks cards cleanly and displays item counts)
   - **Checklist** (interactive to-do / gear / shot checklist with progress indicator)
-  - **Shot Reference** (cinematography still + 5-color grading palette + camera/lighting metadata)
+  - **Shot Reference** (cinematography still + framing/lighting/lens/camera-motion metadata + set notes)
   - **Image** (visual asset linked to Media Library or URL)
   - **Link** (external reference bookmark with domain badge)
-  - **Color Swatch** (2–5 color palette tile with hex codes and perceptual color names)
+  - **Color Swatch** (manual `#RRGGBB` hex color tile with optional swatch labels and click-to-copy)
   - **Connector Arrow** (directed SVG curve between any two items with optional label)
   - **Sub-Board** (nested board tile showing icon + child count, opening with breadcrumb trail)
 
@@ -38,8 +38,8 @@ Inspecting live pre-production boards (including YCImaging's 4-stage creator wor
 A 1-click starter board modeled directly on proven creator pre-production boards:
 1. **Concept & Hook** column (project brief + core curiosity question callout)
 2. **Story & Beat Sheet** column (script outline + pacing beats)
-3. **Visual Moodboard & Lighting** column (nested **Moodboard** sub-board + 5-color location/grade swatch card)
-4. **Filming & Shot List** column (nested **Shot List** sub-board broken into *Office / Studio*, *Home / Practical*, *Outdoor / Location*, and *BTS* columns + **Gear List** checklist)
+3. **Visual Moodboard & Lighting** column (nested **Moodboard** sub-board + seeded Idea media attachments)
+4. **Shot List & Gear** column (nested **Shot List** sub-board broken into *Studio / Desk Shots*, *Routine / B-Roll Shots*, and *Outdoor / On-the-Go* columns + **Gear List** checklist)
 5. **B-Roll, Audio & Publishing** column (audio tempo notes + **Publishing Readiness** checklist ready for Composer handoff)
 
 ---
@@ -54,24 +54,24 @@ Verified directly from YCImaging's pre-production walkthrough (`https://youtu.be
 - **Strict Compliance Policy:** PunchyPea never scrapes behind paywalls, never bypasses anti-bot challenges, and never stores external credentials in source control.
 - **How `ShotDeckProvider` Works:**
   - Provides structured cinematography filter builders (Shot Size, Lighting, Time of Day, Lens/Focal Length, Camera Movement) and generates a guided deep-link (`Open ShotDeck Search`) in the user's own browser session.
-  - Pairs directly with the **1-Click Shot Clipper**: the user drops a captured reference frame or pastes a public image URL, and PunchyPea automatically extracts the 5-color palette and attaches structured ShotDeck-style cinematography tags (`Film / Source`, `Director / DP`, `Framing`, `Lighting`, `Lens`, `Camera Motion`, `Notes to Replicate`).
+  - Pairs directly with the **1-Click Shot Clipper**: the user drops a captured reference frame, picks a Media Library asset, or pastes a public image URL, and PunchyPea imports the still into the Media Library and attaches structured ShotDeck-style cinematography tags (`Film / Source`, `Director / DP`, `Framing`, `Lighting`, `Lens`, `Camera Motion`, `Notes to Replicate`).
 
 ### 3.2 Extensible Provider Registry (`apps/boards/providers/`)
-All inspiration providers implement a unified interface returning normalized `ShotSearchResult` items (`title`, `film_source`, `director_dp`, `year`, `thumb_url`, `image_url`, `source_url`, `framing`, `lighting`, `palette`, `attribution`):
+All inspiration providers implement a unified interface returning normalized `ShotSearchResult` items (`title`, `film_source`, `director_dp`, `year`, `thumb_url`, `image_url`, `source_url`, `framing`, `lighting`, `lens`, `camera_motion`, `notes`, `attribution`):
 
 | Provider Slug | Source | Account / Key Required | Purpose |
 |---|---|---|---|
-| `curated` | Built-in Open Cinematography Deck | None (zero-network fallback) | Instant offline-safe lighting, framing, and color-grade archetypes out of the box |
+| `curated` | Built-in Open Cinematography Deck | None (zero-network fallback) | Instant offline-safe lighting, framing, and camera archetypes out of the box |
 | `filmgrab` | FilmGrab public WP REST API (`film-grab.com/wp-json/wp/v2/posts`) | None (`robots.txt` compliant) | Live search across film stills with Director, Cinematographer (DP), Year, and frame galleries |
 | `shotdeck` | ShotDeck (`shotdeck.com`) | User's own browser subscription | Guided filter query builder + deep-link launch + transparent subscription handoff to Shot Clipper |
 | `unsplash` | Unsplash API (`api.unsplash.com`) | Optional `UNSPLASH_ACCESS_KEY` | Reuses PunchyPea's existing Unsplash env configuration for atmospheric stills |
 
-### 3.3 1-Click Shot Clipper & 5-Color Palette Extractor
-- **Server-Side Safe Fetch (`apps/boards/services/shot_clipper.py`):**
-  - Validates pasted URLs via `apps.common.validators.resolve_public_ip` (preventing SSRF/DNS-rebinding), disables automatic redirects, enforces a 15 MB download ceiling, and verifies image bytes via `apps.media_library` MIME sniffing & quota checks.
-  - Supports **File Drop / Upload** and **Workspace Media Library Pick** for local screenshots/frames, plus graceful feedback when a pasted URL sits behind an authenticated/bot-protected domain (preserving source URL & metadata while inviting direct frame upload).
-- **Pillow Palette Extraction (`apps/boards/services/palette.py`):**
-  - Downscales safely to a `160x160` RGB thumbnail, quantizes with Pillow `MEDIANCUT` (`Image.Quantize.MEDIANCUT`), deduplicates visually near-identical swatches by Euclidean RGB distance, and emits up to **5 distinct hex colors** (`#RRGGBB`) with human-friendly color names (e.g., `Oxford Slate`, `Warm Sepia`, `Cinema Teal`).
+### 3.3 1-Click Shot Clipper (`apps/boards/services/shot_clipper.py`)
+- **Server-Side Safe Fetch:**
+  - Validates pasted URLs via `apps.common.validators.is_safe_url` on initial request and every redirect hop (preventing SSRF/DNS-rebinding), extracts `og:image` / `twitter:image` tags for reference page URLs, enforces a 15 MB download ceiling (`MAX_REMOTE_IMAGE_BYTES`) and 512 KB HTML head limit (`MAX_REMOTE_HTML_BYTES`), and verifies image bytes via `apps.media_library` MIME sniffing & quota checks.
+  - Supports **File Drop / Upload** and **Workspace Media Library Pick** (`media_asset_id`) for local screenshots/frames, plus graceful feedback when a pasted URL sits behind an authenticated/bot-protected domain (`401`/`403`, preserving source URL & metadata while inviting direct frame upload).
+- **Structured Shoot Metadata:**
+  - Saves reusable `ShotInspiration` records and optional `shot_ref` `BoardItem` cards into the workspace Media Library with normalized cinematography fields (`film_source`, `director_dp`, `framing`, `lighting`, `lens`, `camera_motion`, `notes`, `attribution`).
 
 ---
 
@@ -81,7 +81,7 @@ All inspiration providers implement a unified interface returning normalized `Sh
 - **`Board`**: Workspace-scoped (`WorkspaceScopedManager`), optional `parent_board` self-FK for nested sub-boards, optional `idea` FK (`composer.Idea`), `title`, `description`, `template_key`, `viewport_json`, `is_archived`.
 - **`BoardItem`**: Belongs to `Board`; `kind` (`note`, `column`, `checklist`, `image`, `shot_ref`, `link`, `swatch`, `subboard`), optional `parent_column` self-FK + `position`, `target_board` FK (for `subboard`), optional `media_asset` FK (`media_library.MediaAsset`), `x`, `y`, `width`, `height`, `z_index`, `color`, `is_unsorted`, `payload_json`.
 - **`BoardEdge`**: Directed visual connector (`from_item` -> `to_item`) within a `Board`, storing `label`, `style` (`curved`, `solid`, `dashed`), and `color`.
-- **`ShotInspiration`**: Workspace-scoped reusable shot reference record (`provider`, `external_id`, `title`, `source_url`, `image_url`, `media_asset`, `palette_json`, `metadata_json`, `tags`).
+- **`ShotInspiration`**: Workspace-scoped reusable shot reference record (`provider`, `external_id`, `title`, `source_url`, `image_url`, `media_asset`, `metadata_json`, `tags`).
 
 ### 4.2 Native PunchyPea Integration & RBAC
 - **Idea Board ↔ Canvas Round-Trip:**

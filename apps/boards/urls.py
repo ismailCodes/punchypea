@@ -19,9 +19,6 @@ urlpatterns = [
     path("<uuid:board_id>/promote/", views.promote_to_post, name="promote_to_post"),
     path("<uuid:board_id>/items/", views.item_create, name="item_create"),
     path("<uuid:board_id>/items/<uuid:item_id>/", views.item_update, name="item_update"),
-    path(
-        "<uuid:board_id>/items/<uuid:item_id>/extract-palette/", views.item_extract_palette, name="item_extract_palette"
-    ),
     path("<uuid:board_id>/edges/", views.edge_create, name="edge_create"),
     path("<uuid:board_id>/edges/<uuid:edge_id>/", views.edge_delete, name="edge_delete"),
 ]

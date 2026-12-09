@@ -96,7 +96,7 @@ Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotent
 | Tool | Flags | Required Permission | Purpose |
 |---|---|---|---|
 | `search_shot_inspiration` | `RO`, `Id`, `OW` | Live membership | Search `curated`, `filmgrab`, `shotdeck`, `unsplash`, or `all` by mood, framing, lighting, or lens. |
-| `clip_shot_to_board` | `W`, `OW` | `create_posts` | Save a cinematography still (URL, MediaAsset, or search hit), extract 5-color Pillow palette, and pin to board. |
+| `clip_shot_to_board` | `W`, `OW` | `create_posts` | Save a cinematography still (URL, MediaAsset, or search hit) with framing, lighting, lens, and set notes into the library and pin to board. |
 
 ### Ideas (`8` tools)
 
@@ -196,8 +196,8 @@ Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotent
 
 ## MCP Workflow Prompts (`5` Prompts)
 
-1. **`plan_video_from_brief`** (`topic`, optional `workspace_slug`, `target_platform`) — Spins up a `youtube_preproduction` board, searches & clips shot references with 5-color palettes, populates beats/checklists, and offers Composer promotion.
+1. **`plan_video_from_brief`** (`topic`, optional `workspace_slug`, `target_platform`) — Spins up a `youtube_preproduction` board, searches & clips shot references with framing and lighting notes, populates beats/checklists, and offers Composer promotion.
 2. **`weekly_cross_workspace_roundup`** (optional `days`, `focus`) — Executive roundup across all workspaces covering schedule, approvals, inbox, and analytics deltas.
-3. **`build_shot_moodboard`** (`concept`, optional `visual_mood`, `workspace_slug`) — Curates a `moodboard` canvas with multi-provider frame searches, 5-color swatches, and SVG flow arrows.
+3. **`build_shot_moodboard`** (`concept`, optional `visual_mood`, `workspace_slug`) — Curates a `moodboard` canvas with multi-provider frame searches, framing/lens references, lighting notes, and SVG flow arrows.
 4. **`repurpose_top_post`** (optional `post_id`, `target_platforms`, `workspace_slug`) — Audits top-performing posts and creates channel-adapted drafts respecting `char_limit` and `escaped_chars`.
 5. **`triage_approvals_and_inbox`** (optional `workspace_slug`) — Surfaces approval blockers and stages `create_reply_draft` responses for human confirmation without auto-sending.

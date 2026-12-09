@@ -411,7 +411,6 @@ def render_board_markdown(board: Any) -> str:
                 out.append(f"{indent}  - [{mark}] {c.get('text', '')}")
         elif item.kind == "shot_ref":
             meta = p.get("meta") or {}
-            palette = ", ".join(p.get("palette") or [])
             details = [
                 f"{k}: {meta.get(k)}"
                 for k in ("film_source", "director_dp", "framing", "lighting", "lens", "camera_motion")
@@ -420,13 +419,11 @@ def render_board_markdown(board: Any) -> str:
             out.append(f"{indent}- **Shot Ref — {heading}** (`{p.get('provider', 'custom')}`)")
             if details:
                 out.append(f"{indent}  - Specs: {' | '.join(details)}")
-            if palette:
-                out.append(f"{indent}  - Palette: {palette}")
             if meta.get("notes"):
                 out.append(f"{indent}  - Notes: {meta['notes']}")
         elif item.kind == "swatch":
             colors = [f"{c.get('name', '')} ({c.get('hex', '')})".strip() for c in p.get("colors") or []]
-            out.append(f"{indent}- **Palette — {heading}:** {', '.join(colors)}")
+            out.append(f"{indent}- **Color Swatch — {heading}:** {', '.join(colors)}")
         elif item.kind == "link":
             out.append(f"{indent}- **Link — {heading}:** {p.get('url', '')}")
         elif item.kind == "subboard":

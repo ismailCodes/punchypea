@@ -23,7 +23,6 @@ class ShotSearchResult:
     lighting: str = ""
     lens: str = ""
     camera_motion: str = ""
-    palette: list[str] = field(default_factory=list)
     attribution: str = ""
     notes: str = ""
 

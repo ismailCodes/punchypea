@@ -1,7 +1,10 @@
+import io
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from apps.accounts.models import User
 from apps.boards.models import Board, BoardItem
@@ -13,7 +16,12 @@ from apps.organizations.models import Organization
 from apps.social_accounts.models import SocialAccount
 from apps.workspaces.models import Workspace
 
-from .test_palette_and_clipper import _make_multicolor_png_bytes
+
+def _make_sample_png_bytes() -> bytes:
+    img = Image.new("RGB", (60, 60), (33, 52, 72))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
 
 
 class TemplatesAndHandoffTests(TestCase):
@@ -57,7 +65,7 @@ class TemplatesAndHandoffTests(TestCase):
         self.assertEqual(shot_list.items.filter(kind=BoardItem.Kind.COLUMN).count(), 3)
 
     def test_idea_open_canvas_roundtrip_seeds_idea_and_promotes_to_post(self):
-        uploaded = SimpleUploadedFile("ref.png", _make_multicolor_png_bytes(), content_type="image/png")
+        uploaded = SimpleUploadedFile("ref.png", _make_sample_png_bytes(), content_type="image/png")
         asset = create_asset(self.org, self.ws, uploaded, self.user, title="Reference Still")
 
         idea = Idea.objects.create(
@@ -75,7 +83,11 @@ class TemplatesAndHandoffTests(TestCase):
         self.assertEqual(r1.status_code, 302)
         board = Board.objects.get(idea=idea, parent_board__isnull=True)
         self.assertIn(str(board.id), r1["Location"])
-        self.assertTrue(board.items.filter(media_asset=asset).exists())
+        seeded_item = board.items.filter(media_asset=asset).first()
+        self.assertIsNotNone(seeded_item)
+        self.assertEqual(seeded_item.kind, BoardItem.Kind.IMAGE)
+        self.assertNotIn("palette", seeded_item.payload_json)
+        self.assertNotIn("palette_named", seeded_item.payload_json)
 
         # Second open reuses the existing Board idempotently
         r2 = self.client.get(open_url)

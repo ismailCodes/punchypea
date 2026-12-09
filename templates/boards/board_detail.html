@@ -109,7 +109,7 @@
                 Checklist
             </button>
             <button type="button" class="pp-tool-btn"
-                    @click="shotDrawerOpen = true" title="Clip Shot Reference & Extract Palette">
+                    @click="shotDrawerOpen = true" title="Clip Shot Reference">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 16l-5-5-6 6-3-3-5 5"/></svg>
                 Shot Ref
             </button>
@@ -124,7 +124,7 @@
                 Link
             </button>
             <button type="button" class="pp-tool-btn" draggable="true"
-                    @dragstart="startToolDrag($event, 'swatch')" @click="addToolItem('swatch')" title="Add Color Palette Swatch">
+                    @dragstart="startToolDrag($event, 'swatch')" @click="addToolItem('swatch')" title="Add Color Swatch">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg>
                 Swatch
             </button>
@@ -297,13 +297,6 @@
                                                     <template x-if="(child.payload && child.payload.image_url) || child.media_url">
                                                         <img :src="(child.payload && child.payload.image_url) || child.media_url" alt="" class="w-full h-32 object-cover rounded-lg bg-stone-900">
                                                     </template>
-                                                    <template x-if="child.payload && child.payload.palette_named && child.payload.palette_named.length">
-                                                        <div class="pp-swatch-grid">
-                                                            <template x-for="sw in child.payload.palette_named" :key="sw.hex">
-                                                                <button type="button" class="pp-swatch-chip" :style="'background:' + sw.hex" :title="sw.name + ' (' + sw.hex + ')'" @click.stop="copyHex(sw.hex)"></button>
-                                                            </template>
-                                                        </div>
-                                                    </template>
                                                 </div>
                                             </template>
                                             <template x-if="child.kind === 'link'">
@@ -379,12 +372,6 @@
                                             <img :src="(item.payload && item.payload.image_url) || item.media_url" alt="" class="w-full h-40 object-cover rounded-lg bg-stone-900">
                                         </template>
                                         <p x-show="item.payload && item.payload.caption" class="text-stone-600" x-text="item.payload.caption"></p>
-                                        <template x-if="canEdit && item.media_asset_id">
-                                            <button type="button" @click.stop="extractPalette(item, true)"
-                                                    class="w-full py-1.5 rounded-lg text-[11px] font-semibold bg-stone-100 hover:bg-indigo-50 hover:text-indigo-700 text-stone-700 cursor-pointer transition-colors">
-                                                Extract 5-Color Palette
-                                            </button>
-                                        </template>
                                     </div>
                                 </template>
 
@@ -392,13 +379,6 @@
                                     <div class="space-y-2">
                                         <template x-if="(item.payload && item.payload.image_url) || item.media_url">
                                             <img :src="(item.payload && item.payload.image_url) || item.media_url" alt="" class="w-full h-36 object-cover rounded-lg bg-stone-900">
-                                        </template>
-                                        <template x-if="item.payload && item.payload.palette_named && item.payload.palette_named.length">
-                                            <div class="pp-swatch-grid">
-                                                <template x-for="sw in item.payload.palette_named" :key="sw.hex">
-                                                    <button type="button" class="pp-swatch-chip" :style="'background:' + sw.hex" :title="sw.name + ' (' + sw.hex + ')'" @click.stop="copyHex(sw.hex)"></button>
-                                                </template>
-                                            </div>
                                         </template>
                                         <div class="flex flex-wrap gap-1" x-show="item.payload && item.payload.meta">
                                             <span x-show="item.payload && item.payload.meta && item.payload.meta.framing" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold" x-text="(item.payload && item.payload.meta && item.payload.meta.framing) || ''"></span>
@@ -409,9 +389,6 @@
                                         <div class="flex items-center justify-between pt-1 border-t border-stone-100 text-[10px]">
                                             <span class="uppercase font-semibold text-stone-400" x-text="(item.payload && item.payload.provider) || 'shot'"></span>
                                             <div class="flex items-center gap-2">
-                                                <template x-if="canEdit && item.media_asset_id">
-                                                    <button type="button" @click.stop="extractPalette(item, true)" class="font-semibold text-indigo-600 hover:underline cursor-pointer">+ Swatch</button>
-                                                </template>
                                                 <template x-if="item.payload && item.payload.source_url">
                                                     <a :href="item.payload.source_url" target="_blank" rel="noopener noreferrer" class="font-semibold text-stone-500 hover:text-indigo-600">Source &nearr;</a>
                                                 </template>
@@ -497,7 +474,7 @@
                 <div class="px-4 py-3 border-b border-stone-200 flex items-center justify-between bg-stone-50 shrink-0">
                     <div>
                         <h3 class="text-sm font-semibold text-stone-900">Shot Inspiration &amp; Clipper</h3>
-                        <p class="text-[11px] text-stone-500">Search film stills or clip a frame with automatic 5-color grading palette extraction.</p>
+                        <p class="text-[11px] text-stone-500">Search film stills or clip a frame with framing, lighting, and lens notes.</p>
                     </div>
                     <button type="button" @click="shotDrawerOpen = false" class="w-7 h-7 rounded-lg hover:bg-stone-200 text-stone-500 cursor-pointer">&times;</button>
                 </div>
@@ -507,7 +484,7 @@
                     <template x-if="canEdit">
                         <div class="p-3.5 rounded-xl border border-stone-200 bg-[#F6F7ED] space-y-3">
                             <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold uppercase tracking-wider text-stone-900">1-Click Shot Clipper</span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-stone-900">Clip Shot to Board</span>
                                 <div class="flex items-center gap-1 text-[11px]">
                                     <button type="button" @click="clipMode = 'url'" class="px-2 py-0.5 rounded font-semibold cursor-pointer" :class="clipMode === 'url' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-white'">URL</button>
                                     <button type="button" @click="clipMode = 'file'" class="px-2 py-0.5 rounded font-semibold cursor-pointer" :class="clipMode === 'file' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-white'">Drop Frame</button>
@@ -545,7 +522,7 @@
                             <button type="button" @click="submitShotClip(false)" :disabled="clipping"
                                     class="w-full py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
                                     style="background: var(--primary);"
-                                    x-text="clipping ? 'Extracting Palette & Clipping...' : 'Clip to Board & Extract 5-Color Palette'"></button>
+                                    x-text="clipping ? 'Clipping Shot...' : 'Clip Shot to Board'"></button>
                         </div>
                     </template>
 
@@ -604,11 +581,6 @@
                                                    class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-stone-900 text-white">
                                                     Open &nearr;
                                                 </a>
-                                            </template>
-                                        </div>
-                                        <div x-show="res.palette && res.palette.length" class="pp-swatch-grid">
-                                            <template x-for="hx in res.palette" :key="hx">
-                                                <div class="h-3 rounded" :style="'background:' + hx" :title="hx"></div>
                                             </template>
                                         </div>
                                         <p x-show="res.notes" class="text-[11px] text-stone-500 leading-snug" x-text="res.notes"></p>
@@ -705,7 +677,7 @@
 
                         <template x-if="editingItem.kind === 'swatch'">
                             <div>
-                                <label class="block text-xs font-semibold text-stone-600 mb-1">Hex Colors (comma-separated, up to 5)</label>
+                                <label class="block text-xs font-semibold text-stone-600 mb-1">Hex Colors (comma-separated)</label>
                                 <input type="text" x-model="editForm.swatchHexCsv" placeholder="#0F172A, #4F46E5, #F59E0B"
                                        class="w-full text-sm font-mono px-3 py-2 rounded-lg border border-stone-200 outline-none focus:border-indigo-500">
                             </div>

@@ -27,7 +27,7 @@ PROMPT_SPECS: tuple[PromptSpec, ...] = (
         name="plan_video_from_brief",
         description=(
             "Plan an entire creator video in Visual Canvas: spin up a YouTube Pre-Production board, "
-            "search & clip Shot Inspiration references with 5-color grading palettes, populate a Beat Sheet "
+            "search & clip Shot Inspiration references with framing and lighting notes, populate a Beat Sheet "
             "and Shot List, and hand off to Composer."
         ),
         arguments=(
@@ -54,8 +54,8 @@ PROMPT_SPECS: tuple[PromptSpec, ...] = (
     PromptSpec(
         name="build_shot_moodboard",
         description=(
-            "Curate a Visual Moodboard & Color Grade board with cinematography frame searches, "
-            "extracted 5-color swatches, lighting notes, and SVG flow connectors."
+            "Curate a Visual Moodboard & Lighting board with cinematography frame searches, "
+            "framing and lens references, lighting notes, and SVG flow connectors."
         ),
         arguments=(
             {"name": "concept", "description": "Visual concept or scene theme.", "required": True},
@@ -123,7 +123,7 @@ def get_prompt(name: Any, raw_args: dict[str, Any] | None = None) -> dict[str, A
             f"1. {ws_clause}\n"
             "2. Call `create_board` with `template_key='youtube_preproduction'` and a punchy title.\n"
             "3. Search visual references via `search_shot_inspiration` (trying both `curated` and `unsplash`/`filmgrab` filters) "
-            "and use `clip_shot_to_board` to save at least 2 visual references with 5-color grading palettes onto the board.\n"
+            "and use `clip_shot_to_board` to save at least 2 visual references with framing, lighting, and set notes onto the board.\n"
             "4. Use `create_board_item` and `create_board_edge` to populate Script/Beat Sheet note cards, a filming checklist, "
             "and connect key beats.\n"
             "5. If `Intelligence` is ready (`get_intelligence_status`), run `intelligence_analyze(operation='score_packaging')` "
@@ -145,13 +145,13 @@ def get_prompt(name: Any, raw_args: dict[str, Any] | None = None) -> dict[str, A
         concept = str(args["concept"]).strip()
         mood = str(args.get("visual_mood") or "cinematic contrast").strip()
         text = (
-            f"Build a cinematography moodboard & grade canvas for **{concept}** (mood: {mood}).\n\n"
+            f"Build a cinematography moodboard & lighting canvas for **{concept}** (mood: {mood}).\n\n"
             f"1. {ws_clause}\n"
             "2. Call `create_board` with `template_key='moodboard'` and title matching the concept.\n"
             f"3. Run `search_shot_inspiration` for '{concept}' with mood='{mood}'.\n"
-            "4. Clip 3 diverse reference shots onto the board using `clip_shot_to_board` so their 5-color palettes are extracted.\n"
+            "4. Clip 3 diverse reference shots onto the board using `clip_shot_to_board` with framing, lighting, lens, and set notes.\n"
             "5. Add a lighting & lens summary note (`create_board_item`) and link shots to lighting notes with `create_board_edge`.\n"
-            "6. Summarize the visual grammar and extracted hex palette for the team."
+            "6. Summarize the visual grammar, lighting ratios, and lens choices for the team."
         )
     elif name == "repurpose_top_post":
         post_id = str(args.get("post_id") or "").strip()

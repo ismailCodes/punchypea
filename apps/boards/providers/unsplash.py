@@ -78,7 +78,6 @@ class UnsplashShotProvider(ShotProvider):
             urls = p.get("urls") or {}
             user = p.get("user") or {}
             links = p.get("links") or {}
-            color = p.get("color") or ""
             alt = (p.get("alt_description") or p.get("description") or "Unsplash still").strip()
             photographer = (user.get("name") or "Unknown").strip()
             results.append(
@@ -91,7 +90,6 @@ class UnsplashShotProvider(ShotProvider):
                     thumb_url=urls.get("small") or "",
                     image_url=urls.get("regular") or urls.get("small") or "",
                     source_url=links.get("html") or external_url,
-                    palette=[color.upper()] if isinstance(color, str) and color.startswith("#") else [],
                     attribution=f"Photo by {photographer} on Unsplash",
                 )
             )

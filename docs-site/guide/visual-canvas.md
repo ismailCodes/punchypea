@@ -1,6 +1,6 @@
 # Visual Canvas & Shot Inspiration Studio
 
-Plan shoots, visual moodboards, lighting setups, beat sheets, and shot lists on a tactile 2D spatial workspace—and clip film frames straight onto the board with automatic **5-color grading palettes**.
+Plan shoots, visual moodboards, lighting setups, beat sheets, and shot lists on a tactile 2D spatial workspace—and clip reference frames straight onto the board with framing, lighting, lens, and set notes.
 
 ## 2D Dot-Grid Spatial Canvas
 
@@ -13,7 +13,7 @@ Open **Canvas** from the left sidebar (`apps/boards`) to create or open a board.
 
 <div class="pp-shot-grid">
 
-![Visual Canvas board showing columns, checklists, nested sub-board portal, SVG connectors, and clipped shot cards with 5-color palettes](/images/desktop/canvas-board.png)
+![Visual Canvas board showing columns, checklists, nested sub-board portal, SVG connectors, and clipped shot cards with framing, lighting, and lens tags](/images/desktop/canvas-board.png)
 
 ![Visual Canvas responsive mobile touch viewport with left tool rail and pan/zoom controls](/images/mobile/canvas-board-mobile.png)
 
@@ -28,10 +28,10 @@ Drag from or click any tool in the left vertical rail to place spatial cards (`B
 | **Note** | `note` | Freeform markdown card, quote callout, script/beat sheet, or dark section heading (`variant`). |
 | **Column** | `column` | Auto-stacking vertical container drop-zone that displays live child item counts and reflows cards cleanly when dragged in or out. |
 | **Checklist** | `checklist` | Interactive gear, shot, or publishing readiness checklist with completion counts. |
-| **Shot Reference** | `shot_ref` | Cinematography still paired with a **5-color hex palette strip**, framing/lighting/lens/camera-motion tags, film/DP credit, and set replication notes. |
+| **Shot Reference** | `shot_ref` | Cinematography still saved into your workspace Media Library alongside framing, lighting, lens, and camera-motion tags, film/DP credit, and set replication notes. |
 | **Image** | `image` | Still image linked from the workspace Media Library or directly uploaded. |
 | **Link** | `link` | External reference bookmark card with domain metadata. |
-| **Color Swatch** | `swatch` | Up to 5 `#RRGGBB` color tiles with perceptual cinematography names (e.g., `Oxford Blue`, `Tungsten Gold`, `Warm Sepia`). |
+| **Color Swatch** | `swatch` | Manual `#RRGGBB` hex color tiles with optional labels and one-click hex copy for set and lighting references. |
 | **Sub-Board** | `subboard` | Nested board portal (`12`-level maximum nesting depth with cycle checks and breadcrumb navigation). |
 
 ### Directed SVG Connector Arrows (`BoardEdge`)
@@ -41,8 +41,8 @@ Select **Arrow** in the left rail to draw directed SVG curves linking any two ca
 
 When creating a new board (`templates_catalog.py`), choose from three templates:
 
-1. **`youtube_preproduction` (YouTube Pre-Production):** 5 columns (*Concept & Hook*, *Story & Beat Sheet*, *Visual Moodboard & Lighting*, *Filming & Shot List*, *B-Roll, Audio & Publishing*), a **Location Color Palette** swatch, a **Gear List** checklist, and two pre-wired nested sub-boards (**Moodboard** and **Shot List**).
-2. **`moodboard` (Visual Moodboard & Grade):** Freeform spatial canvas pre-seeded with connected cinematography reference stills, lighting notes, and color swatches.
+1. **`youtube_preproduction` (YouTube Pre-Production):** 5 columns (*Hook & Concept*, *Script & Beat Sheet*, *Visual Moodboard & Lighting*, *Shot List & Gear*, *B-Roll & Publishing*), script/beat callouts, **Pre-Production Steps**, **Gear List**, and **Publishing Readiness** checklists, plus two pre-wired nested sub-boards (**Moodboard** and **Shot List**).
+2. **`moodboard` (Visual Moodboard & Lighting):** Freeform 2D spatial canvas pre-seeded with connected cinematography reference stills, framing/lens tags, and lighting notes.
 3. **`blank` (Blank Dot-Grid Canvas):** Clean open canvas ready for custom layouts.
 
 ## Shot Inspiration Drawer (4 Providers)
@@ -51,11 +51,11 @@ Click **Shot Inspiration** in the top canvas toolbar to open the slide-over rese
 
 ![Visual Canvas with the Shot Inspiration & Clipper drawer open showing 1-Click Shot Clipper and Open Cinematography Deck results](/images/desktop/canvas-shot-drawer.png)
 
-PunchyPea ships a modular provider registry with **four adapters** returning normalized cinematography metadata (`title`, `film_source`, `director_dp`, `year`, `framing`, `lighting`, `lens`, `camera_motion`, `palette`, `attribution`):
+PunchyPea ships a modular provider registry with **four adapters** returning normalized cinematography metadata (`title`, `film_source`, `director_dp`, `year`, `framing`, `lighting`, `lens`, `camera_motion`, `notes`, `attribution`):
 
 | Provider Slug | Source | Credentials | Behavior & Compliance |
 |---|---|---|---|
-| `curated` | **Open Cinematography Deck** | None (built-in) | Offline-safe lighting, framing, and grade archetypes ready immediately with zero external requests. |
+| `curated` | **Open Cinematography Deck** | None (built-in) | Offline-safe lighting, framing, and camera archetypes ready immediately with zero external requests. |
 | `filmgrab` | **FilmGrab** | None | Queries FilmGrab's public WordPress REST API (`film-grab.com/wp-json/wp/v2/posts`) returning Director, Cinematographer (DP), Year, and frame stills. |
 | `shotdeck` | **ShotDeck** | Your active ShotDeck browser login | Builds structured ShotDeck filter queries (`framing`, `lighting`, `lens`, `mood`) with an **Open in ShotDeck** deep-link. |
 | `unsplash` | **Unsplash** | Optional `UNSPLASH_ACCESS_KEY` | Reuses your instance Unsplash developer key for atmospheric reference photography. |
@@ -64,17 +64,17 @@ PunchyPea ships a modular provider registry with **four adapters** returning nor
 ShotDeck sits behind a paid membership and Cloudflare protection. **PunchyPea never scrapes behind paywalls, never stores external user logins, and never bypasses Cloudflare or bot challenges.** Instead, `ShotDeckProvider` constructs deep-linked search queries that open in your own licensed browser session, paired with the **1-Click Shot Clipper** when you drop a frame file directly onto your canvas.
 :::
 
-## 1-Click Shot Clipper & Pillow 5-Color Palettes
+## 1-Click Shot Clipper
 
-At the top of the Shot Inspiration drawer (`apps/boards/services/shot_clipper.py` & `palette.py`), clip any reference frame in three ways:
+At the top of the Shot Inspiration drawer (`apps/boards/services/shot_clipper.py`), clip any reference frame into your workspace Media Library and pin it straight onto the board in three ways:
 
 1. **Public URL:** Paste a direct image URL or web page URL (extracts `og:image` / `twitter:image` meta tags).
 2. **Drop Frame:** Drag-and-drop or upload a local PNG/JPEG/WebP still directly from your machine.
-3. **Media Library Pick:** Reuse any existing workspace or org-shared visual asset.
+3. **Media Library Pick:** Reuse any existing workspace or org-shared visual asset (`media_asset_id`).
 
-### SSRF Protection & Color Quantization Pipeline
-- **Safe Remote Fetch:** Every URL is validated via `is_safe_url` before connection and on every hop (disabling automatic redirects to private/loopback networks), enforces a **15 MB** image ceiling (`MAX_REMOTE_IMAGE_BYTES`) and **512 KB** HTML head limit, and gracefully prompts for direct file drop if a remote host returns `401` or `403`.
-- **Pillow `MEDIANCUT` Palette Extraction:** Every clipped frame is downscaled to a `160×160` RGB thumbnail, quantized via `Image.Quantize.MEDIANCUT`, deduplicated by Euclidean RGB distance so swatches aren't muddied by near-duplicates, and labeled with up to **5 named hex grading swatches** (drawn from cinematography anchors like `Obsidian Night`, `Oxford Blue`, `Cinema Teal`, `Tungsten Gold`, `Warm Sepia`, and `Emerald Film`).
+### SSRF Protection & Structured Shoot Specs
+- **Safe Remote Fetch:** Every URL is validated via `is_safe_url` before connection and on every redirect hop (blocking private/loopback networks), enforces a **15 MB** image ceiling (`MAX_REMOTE_IMAGE_BYTES`) and **512 KB** HTML head limit (`MAX_REMOTE_HTML_BYTES`), imports the fetched frame into your workspace Media Library, and gracefully prompts for direct file drop if a remote host returns `401` or `403`.
+- **Structured Cinematography Metadata:** Every clipped shot stores reusable `ShotInspiration` and `shot_ref` card fields (`framing`, `lighting`, `lens`, `camera_motion`, `film_source`, `director_dp`, `notes`) so camera and lighting plans stay tied directly to the reference frame.
 
 ## Idea ↔ Visual Canvas ↔ Composer Round-Trip
 

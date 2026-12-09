@@ -744,8 +744,7 @@
           const hexes = this.editForm.swatchHexCsv
             .split(",")
             .map((s) => s.trim().toUpperCase())
-            .filter((s) => /^#[0-9A-F]{6}$/.test(s))
-            .slice(0, 5);
+            .filter((s) => /^#[0-9A-F]{6}$/.test(s));
           nextPayload.colors = hexes.map((hx) => ({ hex: hx, name: hx }));
         }
         await this.patchItem(item, { title: this.editForm.title, payload: nextPayload });
@@ -780,22 +779,6 @@
           navigator.clipboard.writeText(hx).catch(() => {});
         }
         this.showToast("Copied " + hx);
-      },
-
-      async extractPalette(item, spawnSwatch) {
-        try {
-          const data = await this.apiFetch(`${this.endpoints.items}${item.id}/extract-palette/`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ spawn_swatch: Boolean(spawnSwatch) }),
-          });
-          const idx = this.items.findIndex((i) => i.id === item.id);
-          if (idx !== -1) this.items.splice(idx, 1, data.item);
-          if (data.swatch_item) this.items.push(data.swatch_item);
-          this.showToast("Extracted 5-color grading palette");
-        } catch (err) {
-          this.showToast(err.message);
-        }
       },
 
       async addMediaAssetCard(asset) {
@@ -857,7 +840,6 @@
               title: res.title,
               source_url: res.source_url,
               image_url: res.image_url || res.thumb_url,
-              palette: res.palette || [],
               x: center.x,
               y: center.y,
               meta: {
@@ -873,7 +855,7 @@
             }),
           });
           if (data.item) this.items.push(data.item);
-          this.showToast("Pinned shot reference with 5-color palette");
+          this.showToast("Pinned shot reference to canvas");
         } catch (err) {
           this.showToast(err.message);
         }
@@ -929,7 +911,7 @@
           this.clipForm = { title: "", sourceUrl: "", framing: "", lighting: "", lens: "", filmSource: "", notes: "" };
           this.clipFile = null;
           if (this.$refs.clipFileInput) this.$refs.clipFileInput.value = "";
-          this.showToast("Shot clipped & 5-color palette extracted");
+          this.showToast("Shot clipped to board");
         } catch (err) {
           this.clipError = err.message;
           this.clipBlockedRemote = Boolean(err.data && err.data.blocked_remote);

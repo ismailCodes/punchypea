@@ -18,7 +18,7 @@ punchypea/
 │   ├── accounts/                 # Custom User model, django-allauth, login rate limits
 │   ├── organizations/ & workspaces/  # Tenant hierarchy
 │   ├── members/                  # 6 built-in roles, 13 permissions, CustomRole, Invitations, RBACMiddleware
-│   ├── boards/                   # 2D Visual Canvas, Shot Inspiration providers, Shot Clipper + Pillow palette
+│   ├── boards/                   # 2D Visual Canvas, Shot Inspiration providers, and Shot Clipper
 │   ├── composer/                 # Ideas Kanban, Idea Reader, IDEA_GATE_*, Multi-platform Post Composer
 │   ├── calendar/                 # Month/Week/Day/List views, PostingSlots, Queues, CustomCalendarEvent
 │   ├── youtube_sync/             # Read-only sync_youtube_schedule mirroring YouTube publishAt
@@ -110,7 +110,7 @@ Never commit secrets or real API tokens (`gitleaks` runs automatically via pre-c
 
 ## White-Labeling & GNU AGPL-3.0 Section 13 Compliance
 
-- **Centralized Rebranding:** Customize `APP_BRAND_NAME`, `APP_BRAND_TAGLINE`, `APP_SUPPORT_EMAIL`, `APP_SOURCE_URL`, and `APP_MCP_SERVER_NAME` via environment variables or defaults in `config/brand.py`, and adjust palette tokens inside `theme/static_src/src/styles.css`.
+- **Centralized Rebranding:** Customize `APP_BRAND_NAME`, `APP_BRAND_TAGLINE`, `APP_SUPPORT_EMAIL`, `APP_SOURCE_URL`, and `APP_MCP_SERVER_NAME` via environment variables or defaults in `config/brand.py`, and adjust CSS color tokens inside `theme/static_src/src/styles.css`.
 - **GNU AGPL-3.0 Obligations:** PunchyPea is licensed under **GNU AGPL-3.0** (`LICENSE`), built as a community fork of BrightBean Studio.
   - Free to self-host internally for creators, teams, or multi-client agencies with zero per-seat fees.
   - Under **AGPL-3.0 Section 13**, if you modify PunchyPea and expose it over a network to external users (including clients or SaaS customers), you must keep prominent notice & source-link attribution (`BRAND_SOURCE_URL` / footer `Source` link) and provide the complete corresponding modified source code under GNU AGPL-3.0.

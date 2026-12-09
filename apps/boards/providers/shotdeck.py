@@ -66,7 +66,7 @@ class ShotDeckProvider(ShotProvider):
     name = "ShotDeck"
     description = (
         "Industry-standard film frame database. Opens ShotDeck search in your browser; "
-        "drop any saved frame into the Shot Clipper to extract palettes and attach notes."
+        "drop any saved frame into the Shot Clipper to save the frame and attach shoot notes."
     )
     requires_account = True
     supports_live_api = False
@@ -131,6 +131,6 @@ class ShotDeckProvider(ShotProvider):
             notice=(
                 "ShotDeck requires an active ShotDeck account in your browser. "
                 "Click 'Open in ShotDeck' to browse licensed frames, then drop any captured frame "
-                "into the 1-Click Shot Clipper above to extract a 5-color grading palette."
+                "into the 1-Click Shot Clipper above to save the frame and attach shoot notes."
             ),
         )

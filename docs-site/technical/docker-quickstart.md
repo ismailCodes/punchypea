@@ -8,7 +8,7 @@ Run PunchyPea on any Linux VPS or local machine in under five minutes using Dock
 1. **`postgres`** — `postgres:16-alpine` with persistent `postgres_data` volume and `pg_isready` health check.
 2. **`migrate`** — One-shot initialization container running `python manage.py migrate --noinput` (also registers recurring background tasks via `post_migrate` hooks).
 3. **`app`** — Gunicorn (`config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --threads 2`) with `DJANGO_SETTINGS_MODULE=config.settings.production`.
-4. **`worker`** — `python manage.py run_studio_worker` two-thread DB-backed background dispatcher (publishing, confirmations, inbox sync, analytics, cleanups).
+4. **`worker`** — `python manage.py run_studio_worker` two-thread DB-backed background dispatcher (no Redis required; handles publishing, confirmations, inbox sync, analytics, cleanups).
 5. **`caddy`** — `caddy:2-alpine` reverse proxy providing automatic Let's Encrypt HTTPS (`80`/`443`) and read-only `/media/*` static byte-range serving from the shared `media_data` volume.
 
 ### 1. Clone and Prepare `.env`

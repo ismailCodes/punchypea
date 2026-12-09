@@ -34,7 +34,7 @@ class ShotProvidersTests(TestCase):
         self.assertEqual(data["provider"], "curated")
         self.assertGreaterEqual(len(data["results"]), 1)
         self.assertTrue(data["results"][0]["image_url"].startswith("data:image/svg+xml;base64,"))
-        self.assertEqual(len(data["results"][0]["palette"]), 5)
+        self.assertNotIn("palette", data["results"][0])
 
         # Pinning a curated SVG result must preserve the full data URI without 500-char truncation
         import json
@@ -51,13 +51,13 @@ class ShotProvidersTests(TestCase):
                     "provider": "curated",
                     "title": first["title"],
                     "image_url": first["image_url"],
-                    "palette": first["palette"],
                 }
             ),
             content_type="application/json",
         )
         self.assertEqual(clip_resp.status_code, 201)
         clipped = clip_resp.json()
+        self.assertNotIn("palette", clipped)
         self.assertEqual(clipped["item"]["payload"]["image_url"], first["image_url"])
         self.assertEqual(clipped["inspiration"]["image_url"], first["image_url"])
 

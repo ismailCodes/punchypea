@@ -24,7 +24,7 @@ hero:
 
 features:
   - title: Visual Canvas & Shot Studio
-    details: 2D pan-and-zoom dot-grid boards (0.35x–1.8x), 8 card primitives, nested sub-boards, SVG flow connectors, 4 cinematography providers, and 1-click 5-color Pillow palette extraction.
+    details: 2D pan-and-zoom dot-grid boards (0.35x–1.8x), 8 card primitives, nested sub-boards, SVG flow connectors, 4 cinematography providers, and 1-click Shot Clipper into your Media Library.
     link: /guide/visual-canvas
     linkText: Explore Visual Canvas
   - title: Multi-Workspace MCP & AI Studio
@@ -72,10 +72,10 @@ Pick the path that fits what you are doing today:
 
 <div class="pp-shot-grid--equal pp-shot-grid">
 
-![PunchyPea Visual Canvas with columns, shot references, and 5-color grading palettes](/images/desktop/canvas-board.png)
+![PunchyPea Visual Canvas with columns, nested sub-board portal, SVG connectors, and clipped shot reference cards](/images/desktop/canvas-board.png)
 
 ![PunchyPea MCP & AI Studio showing 58 tools, 3+6 resources, 5 prompts, and OAuth 2.1 endpoints](/images/desktop/mcp-studio.png)
 
 </div>
 
-<p class="pp-shot-caption">Left: Visual Canvas pre-production board with nested sub-boards and extracted 5-color palettes. Right: Multi-Workspace MCP &amp; AI Studio console.</p>
+<p class="pp-shot-caption">Left: Visual Canvas pre-production board with nested sub-boards and clipped shot references saved with framing, lighting, lens, and set notes. Right: Multi-Workspace MCP &amp; AI Studio console.</p>

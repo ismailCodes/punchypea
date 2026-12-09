@@ -11,7 +11,7 @@ PunchyPea is designed to run smoothly on modest single-node VPS hosts or entry-t
 | **Database** | **PostgreSQL 16+** (`postgres:16-alpine`) | Required for production concurrency (`psycopg[binary]`). SQLite (`sqlite:///db.sqlite3`) is supported for local development only. |
 | **FFmpeg** | System `ffmpeg` binary | Required for video metadata inspection, composer frame-strip generation, and `manage.py make_previews` 720p review proxy transcoding. |
 | **Node.js** | `20+` | Used at Docker image build time (and local dev) to compile Tailwind CSS v4 (`theme/static_src`). |
-| **Pillow** | `Pillow>=10.4,<11.0` | Powers media thumbnails, image editing, and Visual Canvas 5-color `MEDIANCUT` palette extraction. |
+| **Pillow** | `Pillow>=10.4,<11.0` | Powers Media Library thumbnails (`400×400`), image resizing, and JPEG `Image.draft()` downscaling. |
 | **Redis** | **Optional** | Not required for background jobs (`run_studio_worker` uses PostgreSQL via `django-background-tasks`). Supply `REDIS_URL` only if you want shared multi-worker rate-limit/filmstrip caching across multiple web containers. |
 
 ## Hardware, Memory & Connection Budgeting
