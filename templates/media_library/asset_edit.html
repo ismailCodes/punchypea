@@ -333,8 +333,7 @@ function imageCropper() {
 <script nonce="{{ request.csp_nonce }}">
 function videoTrimmer(qualityConfig) {
   const qualityPlayer = window.ppVideoQualityPlayer ? window.ppVideoQualityPlayer(qualityConfig) : {};
-  return {
-    ...qualityPlayer,
+  return Object.assign(qualityPlayer, {
     duration: {{ asset.duration_seconds|default:"0" }},
     trimStart: 0,
     trimEnd: {{ asset.duration_seconds|default:"0" }},
@@ -353,7 +352,7 @@ function videoTrimmer(qualityConfig) {
       };
       video.addEventListener('timeupdate', checkEnd);
     }
-  }
+  });
 }
 </script>
 {% endif %}
