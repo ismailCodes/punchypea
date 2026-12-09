@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import array
+import contextlib
 import json
 import math
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -92,6 +94,55 @@ def _make_click_track_pcm(*, bpm: float = 120.0, rate: int = 11025, seconds: flo
             env = math.exp(-offset / 80.0)
             samples[beat_start + offset] = int(18000 * env * math.sin(2 * math.pi * 660 * offset / rate))
     return samples.tobytes()
+
+
+@contextlib.contextmanager
+def _media_binaries_or_stub():
+    """Use real ffmpeg/ffprobe when available; otherwise provide deterministic Pillow/PCM stubs for minimal CI."""
+    if shutil.which("ffmpeg") and shutil.which("ffprobe"):
+        yield True
+        return
+
+    from apps.automations.video_analysis import extract_contact_sheet
+
+    def _fake_probe(_path):
+        return {
+            "duration_s": 8.0,
+            "width": 320,
+            "height": 240,
+            "codec": "h264",
+            "has_audio": True,
+            "audio_rms_dbfs": -14.5,
+            "audio_peak_dbfs": -2.1,
+        }
+
+    def _fake_cuts(_path):
+        return [1.1, 2.6, 4.2, 5.8, 7.1]
+
+    def _fake_pcm(_path, *, rate=11025, max_seconds=90):
+        return _make_click_track_pcm(bpm=120.0, rate=rate, seconds=min(8.0, float(max_seconds)))
+
+    def _fake_sheet(video_path, times, out_dir, tile_width=720):
+        def _fake_subprocess(cmd, *args, **kwargs):
+            out_file = Path(cmd[-1])
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            height = max(180, round(tile_width * 9 / 16))
+            Image.new("RGB", (tile_width, height), color=(28, 32, 36)).save(out_file, format="PNG")
+            return MagicMock(returncode=0, stdout="", stderr="")
+
+        with (
+            patch("apps.automations.video_analysis._require_binary", side_effect=lambda name: name),
+            patch("apps.automations.video_analysis.subprocess.run", side_effect=_fake_subprocess),
+        ):
+            return extract_contact_sheet(video_path, times, out_dir, tile_width=tile_width)
+
+    with (
+        patch("apps.automations.video_workflows.probe_video", side_effect=_fake_probe),
+        patch("apps.automations.video_workflows.detect_scene_cuts", side_effect=_fake_cuts),
+        patch("apps.automations.video_workflows.decode_mono_pcm", side_effect=_fake_pcm),
+        patch("apps.automations.video_workflows.extract_contact_sheet", side_effect=_fake_sheet),
+    ):
+        yield False
 
 
 class Phase2BaseTestCase(TestCase):
@@ -358,12 +409,16 @@ class VideoAnalysisEngineAndWF04Tests(Phase2BaseTestCase):
         board = Board.objects.create(workspace=self.ws, created_by=self.owner, title="Pacing Test Board")
         self.client.force_login(self.owner)
 
-        with tempfile.TemporaryDirectory() as tmp:
-            video_bytes = _generate_test_mp4(Path(tmp) / "clip.mp4", duration_s=3.0)
+        with _media_binaries_or_stub() as has_ffmpeg:
+            if has_ffmpeg:
+                with tempfile.TemporaryDirectory() as tmp:
+                    video_bytes = _generate_test_mp4(Path(tmp) / "clip.mp4", duration_s=3.0)
+            else:
+                video_bytes = b"\x00\x00\x00\x18ftypmp42"
 
-        upload = SimpleUploadedFile("clip.mp4", video_bytes, content_type="video/mp4")
-        url = reverse("automations:analyze_pacing", kwargs={"workspace_id": self.ws.id})
-        resp = self.client.post(url, {"board_id": str(board.id), "file": upload})
+            upload = SimpleUploadedFile("clip.mp4", video_bytes, content_type="video/mp4")
+            url = reverse("automations:analyze_pacing", kwargs={"workspace_id": self.ws.id})
+            resp = self.client.post(url, {"board_id": str(board.id), "file": upload})
         self.assertEqual(resp.status_code, 201)
         data = resp.json()
         self.assertTrue(data["ok"])
@@ -393,9 +448,6 @@ class VideoAnalysisEngineAndWF04Tests(Phase2BaseTestCase):
         board = Board.objects.create(workspace=self.ws, created_by=self.owner, title="AI Pacing Board")
         self.client.force_login(self.owner)
 
-        with tempfile.TemporaryDirectory() as tmp:
-            video_bytes = _generate_test_mp4(Path(tmp) / "clip-ai.mp4", duration_s=3.0)
-
         vision_json = {
             "tiles": [{"label": f"A{i}", "has_text": i % 2 == 0, "framing": "medium shot"} for i in range(1, 9)],
             "transitions": "snappy jump cuts",
@@ -403,14 +455,21 @@ class VideoAnalysisEngineAndWF04Tests(Phase2BaseTestCase):
             "text_position": "top_safe",
             "text_style": "pill",
         }
-        upload = SimpleUploadedFile("clip-ai.mp4", video_bytes, content_type="video/mp4")
         url = reverse("automations:analyze_pacing", kwargs={"workspace_id": self.ws.id})
-        with patch("apps.automations.video_analysis.httpx.post") as mock_post:
-            mock_post.return_value = _mock_http_response(
-                200,
-                {"choices": [{"message": {"content": json.dumps(vision_json)}}]},
-            )
-            resp = self.client.post(url, {"board_id": str(board.id), "file": upload})
+        with _media_binaries_or_stub() as has_ffmpeg:
+            if has_ffmpeg:
+                with tempfile.TemporaryDirectory() as tmp:
+                    video_bytes = _generate_test_mp4(Path(tmp) / "clip-ai.mp4", duration_s=3.0)
+            else:
+                video_bytes = b"\x00\x00\x00\x18ftypmp42"
+
+            upload = SimpleUploadedFile("clip-ai.mp4", video_bytes, content_type="video/mp4")
+            with patch("apps.automations.video_analysis.httpx.post") as mock_post:
+                mock_post.return_value = _mock_http_response(
+                    200,
+                    {"choices": [{"message": {"content": json.dumps(vision_json)}}]},
+                )
+                resp = self.client.post(url, {"board_id": str(board.id), "file": upload})
         self.assertEqual(resp.status_code, 201)
         payload = resp.json()["metrics"]
         self.assertTrue(payload["ai_enabled"])
@@ -437,9 +496,28 @@ class ShotAngleExtractorWF02BTests(Phase2BaseTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
             mp4_path = tmp_dir / "sample.mp4"
-            _generate_test_mp4(mp4_path, duration_s=3.0)
             times_short = sample_frame_times([], duration_s=3.0, tiles=8)
-            sheet_path, frames, labels = extract_contact_sheet(mp4_path, times_short, tmp_dir / "out", tile_width=320)
+            if shutil.which("ffmpeg") and shutil.which("ffprobe"):
+                _generate_test_mp4(mp4_path, duration_s=3.0)
+                sheet_path, frames, labels = extract_contact_sheet(
+                    mp4_path, times_short, tmp_dir / "out", tile_width=320
+                )
+            else:
+                mp4_path.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+
+                def _fake_ffmpeg(cmd, *args, **kwargs):
+                    out_file = Path(cmd[-1])
+                    out_file.parent.mkdir(parents=True, exist_ok=True)
+                    Image.new("RGB", (320, 180), color=(24, 28, 32)).save(out_file, format="PNG")
+                    return MagicMock(returncode=0, stdout="", stderr="")
+
+                with (
+                    patch("apps.automations.video_analysis._require_binary", side_effect=lambda name: name),
+                    patch("apps.automations.video_analysis.subprocess.run", side_effect=_fake_ffmpeg),
+                ):
+                    sheet_path, frames, labels = extract_contact_sheet(
+                        mp4_path, times_short, tmp_dir / "out", tile_width=320
+                    )
             self.assertTrue(sheet_path.is_file())
             self.assertEqual(len(frames), 8)
             self.assertEqual(labels, [f"A{i}" for i in range(1, 9)])
@@ -498,9 +576,6 @@ class ShotAngleExtractorWF02BTests(Phase2BaseTestCase):
             credentials={"provider": "openai", "api_key": "sk-angles"},
         )
 
-        with tempfile.TemporaryDirectory() as tmp:
-            video_bytes = _generate_test_mp4(Path(tmp) / "angles.mp4", duration_s=3.0)
-
         angles_payload = {
             "hook_beat": "Rapid dolly-in to subject hands",
             "payoff_shot": "Wide reveal with key light flare",
@@ -524,39 +599,48 @@ class ShotAngleExtractorWF02BTests(Phase2BaseTestCase):
             ],
         }
 
-        upload = SimpleUploadedFile("angles.mp4", video_bytes, content_type="video/mp4")
-        with patch("apps.automations.video_analysis.httpx.post") as mock_post:
-            mock_post.return_value = _mock_http_response(
-                200,
-                {"choices": [{"message": {"content": json.dumps(angles_payload)}}]},
-            )
-            resp = self.client.post(
-                extract_url,
-                {"board_id": str(board.id), "file": upload, "response_format": "json"},
-                HTTP_ACCEPT="application/json",
-            )
-        self.assertEqual(resp.status_code, 201)
-        body = resp.json()
-        self.assertTrue(body["ok"])
-        self.assertEqual(body["angles_count"], 6)
-        self.assertTrue(board.items.filter(kind=BoardItem.Kind.COLUMN, title="Shot-Angle Sheet").exists())
-        self.assertEqual(board.items.filter(kind=BoardItem.Kind.SHOT_REF).count(), 6)
-        self.assertEqual(ShotInspiration.objects.filter(workspace=self.ws, provider="shot_angle_extractor").count(), 6)
+        with _media_binaries_or_stub() as has_ffmpeg:
+            if has_ffmpeg:
+                with tempfile.TemporaryDirectory() as tmp:
+                    video_bytes = _generate_test_mp4(Path(tmp) / "angles.mp4", duration_s=3.0)
+            else:
+                video_bytes = b"\x00\x00\x00\x18ftypmp42"
 
-        # Now run from Idea page (auto-creates linked Board for the Idea)
-        upload2 = SimpleUploadedFile("idea-angles.mp4", video_bytes, content_type="video/mp4")
-        with patch("apps.automations.video_analysis.httpx.post") as mock_post:
-            mock_post.return_value = _mock_http_response(
-                200,
-                {"choices": [{"message": {"content": json.dumps(angles_payload)}}]},
+            upload = SimpleUploadedFile("angles.mp4", video_bytes, content_type="video/mp4")
+            with patch("apps.automations.video_analysis.httpx.post") as mock_post:
+                mock_post.return_value = _mock_http_response(
+                    200,
+                    {"choices": [{"message": {"content": json.dumps(angles_payload)}}]},
+                )
+                resp = self.client.post(
+                    extract_url,
+                    {"board_id": str(board.id), "file": upload, "response_format": "json"},
+                    HTTP_ACCEPT="application/json",
+                )
+            self.assertEqual(resp.status_code, 201)
+            body = resp.json()
+            self.assertTrue(body["ok"])
+            self.assertEqual(body["angles_count"], 6)
+            self.assertTrue(board.items.filter(kind=BoardItem.Kind.COLUMN, title="Shot-Angle Sheet").exists())
+            self.assertEqual(board.items.filter(kind=BoardItem.Kind.SHOT_REF).count(), 6)
+            self.assertEqual(
+                ShotInspiration.objects.filter(workspace=self.ws, provider="shot_angle_extractor").count(), 6
             )
-            idea_post = self.client.post(
-                extract_url,
-                {"idea_id": str(idea.id), "file": upload2},
-                HTTP_HX_REQUEST="true",
-            )
-        self.assertEqual(idea_post.status_code, 200)
-        self.assertContains(idea_post, "Open Shot-Angle Sheet on Canvas")
-        linked_board = Board.objects.filter(workspace=self.ws, idea=idea).first()
-        self.assertIsNotNone(linked_board)
-        self.assertTrue(linked_board.items.filter(kind=BoardItem.Kind.COLUMN, title="Shot-Angle Sheet").exists())
+
+            # Now run from Idea page (auto-creates linked Board for the Idea)
+            upload2 = SimpleUploadedFile("idea-angles.mp4", video_bytes, content_type="video/mp4")
+            with patch("apps.automations.video_analysis.httpx.post") as mock_post:
+                mock_post.return_value = _mock_http_response(
+                    200,
+                    {"choices": [{"message": {"content": json.dumps(angles_payload)}}]},
+                )
+                idea_post = self.client.post(
+                    extract_url,
+                    {"idea_id": str(idea.id), "file": upload2},
+                    HTTP_HX_REQUEST="true",
+                )
+            self.assertEqual(idea_post.status_code, 200)
+            self.assertContains(idea_post, "Open Shot-Angle Sheet on Canvas")
+            linked_board = Board.objects.filter(workspace=self.ws, idea=idea).first()
+            self.assertIsNotNone(linked_board)
+            self.assertTrue(linked_board.items.filter(kind=BoardItem.Kind.COLUMN, title="Shot-Angle Sheet").exists())
