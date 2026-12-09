@@ -1,0 +1,18 @@
+<div id="discovery-status" class="flex flex-wrap items-center gap-2 text-xs">
+    {% if last_discovery_run %}
+        {% if last_discovery_run.status == 'succeeded' %}
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+            Added {{ last_discovery_run.summary_json.created|default:0 }} idea{{ last_discovery_run.summary_json.created|default:0|pluralize }} to {{ last_discovery_run.summary_json.target_group|default:"Suggested" }}
+        </span>
+        {% elif last_discovery_run.status == 'failed' %}
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 font-medium" title="{{ last_discovery_run.error_message }}">
+            Discovery failed: {{ last_discovery_run.error_message|truncatechars:60 }}
+        </span>
+        {% endif %}
+    {% elif discovery_gate.fallback_active %}
+    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-stone-100 text-stone-600 border border-stone-200 font-medium">
+        RSS Feed Mode
+    </span>
+    {% endif %}
+</div>

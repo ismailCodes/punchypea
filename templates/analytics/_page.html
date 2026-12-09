@@ -37,6 +37,8 @@
     </div>
     {% endif %}
 
+    {% include "analytics/_weekly_insights.html" %}
+
     {% if analytics_unavailable %}
         {% include "analytics/_no_analytics_state.html" %}
         {% if table.total %}

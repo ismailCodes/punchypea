@@ -49,4 +49,12 @@ APP_DEFAULTS = {
     "infra.max_concurrent_publish_jobs": 10,
     "infra.recurrence_generation_interval": "daily",
     "infra.cleanup_job_schedule": "daily_03:00_utc",
+    # Native workflows & automations defaults
+    "workflows.idea_refs.auto_enabled": False,
+    "workflows.idea_refs.settle_minutes": 60,
+    "workflows.discovery.enabled": False,
+    "workflows.discovery.niche_queries": [],
+    "workflows.discovery.target_group_name": "Suggested",
+    "workflows.weekly_digest.enabled": False,
+    "workflows.weekly_digest.include_ai": True,
 }

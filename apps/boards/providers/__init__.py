@@ -20,8 +20,8 @@ def get_provider(slug: str) -> ShotProvider | None:
     return _PROVIDERS.get((slug or "").strip().lower())
 
 
-def list_providers() -> list[dict]:
-    return [provider.descriptor() for provider in _PROVIDERS.values()]
+def list_providers(*, organization: object | None = None) -> list[dict]:
+    return [provider.descriptor(organization=organization) for provider in _PROVIDERS.values()]
 
 
 def search_provider(
@@ -30,6 +30,9 @@ def search_provider(
     *,
     filters: dict[str, str] | None = None,
     limit: int = 16,
+    organization: object | None = None,
 ) -> ShotSearchResponse:
     provider = get_provider(slug) or _PROVIDERS["curated"]
+    if isinstance(provider, UnsplashShotProvider):
+        return provider.search(query, filters=filters, limit=limit, organization=organization)
     return provider.search(query, filters=filters, limit=limit)

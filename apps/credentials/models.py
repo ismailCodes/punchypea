@@ -176,3 +176,57 @@ def resolve_app_secrets(*platforms):
         if secret and secret not in secrets:
             secrets.append(secret)
     return secrets
+
+
+class ExternalIntegration(models.Model):
+    """Org-scoped credentials for external research, AI, and stock providers."""
+
+    class Provider(models.TextChoices):
+        YOUTUBE_DATA = "youtube_data", "YouTube Data API v3"
+        LLM = "llm", "BYOK AI Provider"
+        TIKTOK_RESEARCH = "tiktok_research", "TikTok Short-Form Research"
+        GOOGLE_SEARCH_CONSOLE = "google_search_console", "Google Search Console"
+        UNSPLASH = "unsplash", "Unsplash API"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="external_integrations",
+    )
+    provider = models.CharField(max_length=50, choices=Provider.choices)
+    credentials = EncryptedJSONField(
+        default=dict,
+        help_text="Encrypted JSON containing provider-specific API keys and settings",
+    )
+    is_configured = models.BooleanField(default=False)
+    tested_at = models.DateTimeField(blank=True, null=True)
+    test_ok = models.BooleanField(blank=True, null=True)
+    test_message = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = OrgScopedManager()
+
+    class Meta:
+        db_table = "credentials_external_integration"
+        unique_together = [("organization", "provider")]
+
+    def __str__(self):
+        return f"{self.organization.name} - {self.get_provider_display()}"
+
+    def save(self, *args, **kwargs):
+        from apps.credentials.integrations_registry import derive_integration_is_configured
+
+        self.is_configured = derive_integration_is_configured(self.provider, self.credentials)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = {*update_fields, "is_configured"}
+        super().save(*args, **kwargs)
+
+    @property
+    def masked_credentials(self):
+        """Return credentials with secret fields masked (last 4 chars only)."""
+        from apps.credentials.integrations_registry import mask_integration_credentials
+
+        return mask_integration_credentials(self.provider, self.credentials)

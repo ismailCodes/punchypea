@@ -1,0 +1,180 @@
+<div class="rounded-2xl border border-stone-200 bg-white p-6">
+    <div class="mb-5">
+        <h3 class="text-base font-semibold text-stone-900">Workflows &amp; Automations</h3>
+        <p class="text-xs text-stone-500 mt-1">
+            Control background reference lookup, weekly idea discovery, and automated analytics digests for this workspace.
+        </p>
+    </div>
+
+    <form method="post" action="{% url 'automations:workspace_settings' workspace_id=workspace.id %}" class="space-y-6">
+        {% csrf_token %}
+        {% if redirect_to %}<input type="hidden" name="redirect_to" value="{{ redirect_to }}">{% endif %}
+
+        {# 1. Idea Competitor Reference Lookup #}
+        <div class="pb-5 border-b border-stone-100 space-y-3">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <div class="text-sm font-semibold text-stone-900">Automatic Competitor Reference Lookup</div>
+                    <p class="text-xs text-stone-500 mt-0.5">
+                        Automatically pull top-performing competitor videos after an Idea card settles in the Idea stage.
+                    </p>
+                </div>
+                <label class="inline-flex items-center gap-2 shrink-0 {% if not refs_gate.allowed or not is_owner_or_manager %}opacity-60 cursor-not-allowed{% else %}cursor-pointer{% endif %}">
+                    <input type="checkbox"
+                           name="idea_refs_auto_enabled"
+                           value="1"
+                           {% if workflow_prefs.idea_refs_auto_enabled and refs_gate.allowed %}checked{% endif %}
+                           {% if not refs_gate.allowed or not is_owner_or_manager %}disabled{% endif %}
+                           class="rounded border-stone-300 text-stone-900">
+                    <span class="text-xs font-medium text-stone-700">Enabled</span>
+                </label>
+            </div>
+
+            {% if not refs_gate.allowed %}
+            <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                    <strong>Integration required:</strong>
+                    {% if refs_gate.is_org_admin %}
+                        Connect {{ refs_gate.primary_missing_label }} in Organization Settings to enable automatic reference lookup.
+                    {% else %}
+                        {{ refs_gate.non_admin_message }}
+                    {% endif %}
+                </span>
+                {% if refs_gate.is_org_admin %}
+                <a href="{{ refs_gate.settings_url }}" class="font-semibold underline whitespace-nowrap">{{ refs_gate.admin_cta }}</a>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="max-w-xs">
+                <label for="wf-settle-minutes" class="block text-xs font-medium text-stone-700 mb-1">Settle window (minutes)</label>
+                <input id="wf-settle-minutes"
+                       type="number"
+                       name="idea_refs_settle_minutes"
+                       min="5"
+                       max="1440"
+                       value="{{ workflow_prefs.idea_refs_settle_minutes }}"
+                       {% if not is_owner_or_manager %}disabled{% endif %}
+                       class="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-200 bg-white text-stone-900">
+            </div>
+        </div>
+
+        {# 2. Weekly Idea Discovery #}
+        <div class="pb-5 border-b border-stone-100 space-y-3">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <div class="text-sm font-semibold text-stone-900">Weekly Idea Discovery</div>
+                    <p class="text-xs text-stone-500 mt-0.5">
+                        Create up to 5 deduplicated candidate cards in your target column each week from YouTube niche queries or subscribed RSS feeds.
+                    </p>
+                </div>
+                <label class="inline-flex items-center gap-2 shrink-0 {% if not discovery_gate.allowed and not discovery_gate.fallback_active or not is_owner_or_manager %}opacity-60 cursor-not-allowed{% else %}cursor-pointer{% endif %}">
+                    <input type="checkbox"
+                           name="discovery_enabled"
+                           value="1"
+                           {% if workflow_prefs.discovery_enabled %}checked{% endif %}
+                           {% if not discovery_gate.allowed and not discovery_gate.fallback_active or not is_owner_or_manager %}disabled{% endif %}
+                           class="rounded border-stone-300 text-stone-900">
+                    <span class="text-xs font-medium text-stone-700">Enabled</span>
+                </label>
+            </div>
+
+            {% if not discovery_gate.allowed and not discovery_gate.fallback_active %}
+            <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                    <strong>Source required:</strong> Subscribe to an RSS feed in Create &rarr; Feeds or connect {{ discovery_gate.primary_missing_label }}.
+                </span>
+                {% if discovery_gate.is_org_admin %}
+                <a href="{{ discovery_gate.settings_url }}" class="font-semibold underline whitespace-nowrap">{{ discovery_gate.admin_cta }}</a>
+                {% else %}
+                <span>{{ discovery_gate.non_admin_message }}</span>
+                {% endif %}
+            </div>
+            {% elif discovery_gate.fallback_active %}
+            <div class="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-600 flex flex-wrap items-center justify-between gap-2">
+                <span>Running in RSS-only free fallback mode using your workspace Feeds.</span>
+                {% if discovery_gate.is_org_admin %}
+                <a href="{{ discovery_gate.settings_url }}" class="font-semibold text-stone-800 hover:underline whitespace-nowrap">Connect YouTube Data API in Settings &rarr;</a>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="wf-niche-queries" class="block text-xs font-medium text-stone-700 mb-1">Niche search queries (comma-separated)</label>
+                    <input id="wf-niche-queries"
+                           type="text"
+                           name="discovery_niche_queries"
+                           value="{{ workflow_prefs.discovery_niche_queries_text }}"
+                           placeholder="meal prep, studio lighting, product launch"
+                           {% if not is_owner_or_manager %}disabled{% endif %}
+                           class="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-200 bg-white text-stone-900">
+                </div>
+                <div>
+                    <label for="wf-target-group" class="block text-xs font-medium text-stone-700 mb-1">Target Idea column name</label>
+                    <input id="wf-target-group"
+                           type="text"
+                           name="discovery_target_group_name"
+                           value="{{ workflow_prefs.discovery_target_group_name }}"
+                           placeholder="Suggested"
+                           {% if not is_owner_or_manager %}disabled{% endif %}
+                           class="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-200 bg-white text-stone-900">
+                </div>
+            </div>
+        </div>
+
+        {# 3. Weekly Analytics Digest #}
+        <div class="space-y-3">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <div class="text-sm font-semibold text-stone-900">Weekly Analytics Digest</div>
+                    <p class="text-xs text-stone-500 mt-0.5">
+                        Aggregate 7-day vs prior 7-day performance snapshots, top/bottom posts, and comment question extraction. Works with zero API keys.
+                    </p>
+                </div>
+                <label class="inline-flex items-center gap-2 shrink-0 {% if not is_owner_or_manager %}opacity-60 cursor-not-allowed{% else %}cursor-pointer{% endif %}">
+                    <input type="checkbox"
+                           name="weekly_digest_enabled"
+                           value="1"
+                           {% if workflow_prefs.weekly_digest_enabled %}checked{% endif %}
+                           {% if not is_owner_or_manager %}disabled{% endif %}
+                           class="rounded border-stone-300 text-stone-900">
+                    <span class="text-xs font-medium text-stone-700">Enabled</span>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-between gap-4 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5">
+                <div>
+                    <div class="text-xs font-semibold text-stone-800">Include BYOK AI commentary</div>
+                    <div class="text-[11px] text-stone-500">
+                        {% if ai_gate.allowed %}
+                            Uses your organization's connected LLM provider to write a concise narrative summary.
+                        {% elif ai_gate.is_org_admin %}
+                            Optional upgrade: <a href="{{ ai_gate.settings_url }}" class="font-semibold text-stone-800 underline">Connect an LLM key in Settings &rarr;</a>
+                        {% else %}
+                            {{ ai_gate.non_admin_message }}
+                        {% endif %}
+                    </div>
+                </div>
+                <label class="inline-flex items-center gap-2 shrink-0 {% if not ai_gate.allowed or not is_owner_or_manager %}opacity-60 cursor-not-allowed{% else %}cursor-pointer{% endif %}">
+                    <input type="checkbox"
+                           name="weekly_digest_include_ai"
+                           value="1"
+                           {% if workflow_prefs.weekly_digest_include_ai and ai_gate.allowed %}checked{% endif %}
+                           {% if not ai_gate.allowed or not is_owner_or_manager %}disabled{% endif %}
+                           class="rounded border-stone-300 text-stone-900">
+                    <span class="text-xs font-medium text-stone-700">AI Narrative</span>
+                </label>
+            </div>
+        </div>
+
+        {% if is_owner_or_manager %}
+        <div class="flex justify-end pt-2">
+            <button type="submit"
+                    class="px-5 py-2 text-xs font-semibold rounded-full bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer">
+                Save Workflow Settings
+            </button>
+        </div>
+        {% endif %}
+    </form>
+</div>

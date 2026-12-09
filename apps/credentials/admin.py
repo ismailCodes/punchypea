@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from .forms import PlatformCredentialAdminForm
-from .models import PlatformCredential
+from .models import ExternalIntegration, PlatformCredential
 
 
 @admin.register(PlatformCredential)
@@ -17,6 +17,29 @@ class PlatformCredentialAdmin(admin.ModelAdmin):
     # Editing credentials necessarily reveals decrypted secrets on the change
     # page, so restrict the whole model to superusers (admin already requires
     # is_staff).
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+
+@admin.register(ExternalIntegration)
+class ExternalIntegrationAdmin(admin.ModelAdmin):
+    list_display = ("organization", "provider", "is_configured", "test_ok", "tested_at")
+    list_filter = ("provider", "is_configured", "test_ok")
+    search_fields = ("organization__name",)
+    readonly_fields = ("id", "is_configured", "tested_at", "test_ok", "test_message", "created_at", "updated_at")
+
     def has_module_permission(self, request):
         return request.user.is_superuser
 

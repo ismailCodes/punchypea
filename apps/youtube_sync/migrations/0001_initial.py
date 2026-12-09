@@ -6,7 +6,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ("composer", "__latest__"),
+        ("composer", "0023_platformpost_youtube_video_checked_at"),
     ]
 
     operations = [

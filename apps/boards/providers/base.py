@@ -61,17 +61,17 @@ class ShotProvider(ABC):
     supports_live_api: bool = True
     homepage_url: str = ""
 
-    def is_configured(self) -> bool:
+    def is_configured(self, *, organization: object | None = None) -> bool:
         return True
 
-    def descriptor(self) -> dict:
+    def descriptor(self, *, organization: object | None = None) -> dict:
         return {
             "slug": self.slug,
             "name": self.name,
             "description": self.description,
             "requires_account": self.requires_account,
             "supports_live_api": self.supports_live_api,
-            "configured": self.is_configured(),
+            "configured": self.is_configured(organization=organization),
             "homepage_url": self.homepage_url,
         }
 

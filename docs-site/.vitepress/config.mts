@@ -68,6 +68,7 @@ export default defineConfig({
           { text: 'Calendar & YouTube Sync', link: '/guide/calendar-and-youtube-sync' },
           { text: 'Cross-Channel Analytics', link: '/guide/analytics' },
           { text: 'Inbox & Client Approvals', link: '/guide/inbox-and-approvals' },
+          { text: 'Integrations & Workflows', link: '/guide/integrations-and-workflows' },
           { text: 'MCP & AI Studio', link: '/guide/mcp-and-ai-studio' }
         ]
       },

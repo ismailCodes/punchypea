@@ -16,7 +16,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.composer.models import PlatformPost
 from apps.members.models import WorkspaceMembership
@@ -194,6 +194,7 @@ def analytics_account(request: HttpRequest, workspace_id, account_id) -> HttpRes
         "analytics_unavailable_notice": verdict.message if verdict else "",
         "analytics_disabled_by_admin": bool(verdict and verdict.cause == services.CAUSE_DISABLED),
     }
+    context.update(_weekly_insights_context(workspace, request.user, request.get_full_path()))
 
     if analytics_unavailable:
         table = services.all_posts_for(
@@ -283,3 +284,44 @@ def post_detail(request: HttpRequest, workspace_id, post_id) -> HttpResponse:
     context = services.post_detail(post)
     context.update({"workspace": workspace})
     return render(request, "analytics/_post_detail.html", context)
+
+
+def _weekly_insights_context(workspace: Workspace, user, return_url: str) -> dict:
+    from apps.analytics.models import WeeklyDigest
+    from apps.credentials.gates import get_feature_gate
+
+    latest_digest = WeeklyDigest.objects.filter(workspace=workspace).order_by("-period_end", "-created_at").first()
+    ai_gate = get_feature_gate(
+        workspace.organization,
+        "weekly_analytics_ai",
+        user=user,
+        return_url=return_url,
+    )
+    return {
+        "latest_digest": latest_digest,
+        "ai_gate": ai_gate,
+    }
+
+
+@login_required
+@require_POST
+def generate_weekly_digest_view(request: HttpRequest, workspace_id) -> HttpResponse:
+    """Generate a native WeeklyDigest for the workspace and return HTMX panel or redirect."""
+    from apps.automations.services import generate_weekly_digest_for_workspace
+
+    workspace = _get_workspace(request, workspace_id)
+    digest, _run = generate_weekly_digest_for_workspace(
+        workspace,
+        triggered_by="manual",
+        notify_users=True,
+    )
+    if request.headers.get("HX-Request"):
+        ctx = _weekly_insights_context(
+            workspace,
+            request.user,
+            request.META.get("HTTP_REFERER") or request.get_full_path(),
+        )
+        ctx["workspace"] = workspace
+        ctx["latest_digest"] = digest
+        return render(request, "analytics/_weekly_insights.html", ctx)
+    return redirect("analytics:index", workspace_id=workspace.id)

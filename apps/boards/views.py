@@ -93,7 +93,7 @@ def board_list(request, workspace_id):
             "templates": list_board_templates(),
             "inspirations": [serialize_shot_inspiration(s) for s in inspirations],
             "can_edit": _can_edit_boards(request),
-            "providers": list_providers(),
+            "providers": list_providers(organization=workspace.organization),
         },
     )
 
@@ -191,7 +191,7 @@ def board_detail(request, workspace_id, board_id):
             "board": board,
             "can_edit": _can_edit_boards(request),
             "initial_state": state,
-            "providers": list_providers(),
+            "providers": list_providers(organization=workspace.organization),
             "media_assets": media_assets,
             "saved_shots": saved_shots,
             "api_endpoints": {
@@ -596,7 +596,7 @@ def edge_delete(request, workspace_id, board_id, edge_id):
 @login_required
 @require_GET
 def shot_search(request, workspace_id):
-    _get_workspace_or_404(request, workspace_id)
+    workspace = _get_workspace_or_404(request, workspace_id)
     provider_slug = (request.GET.get("provider") or "curated").strip().lower()
     query = (request.GET.get("q") or "").strip()
     filters = {
@@ -605,7 +605,7 @@ def shot_search(request, workspace_id):
         "lens": (request.GET.get("lens") or "").strip(),
         "mood": (request.GET.get("mood") or "").strip(),
     }
-    response = search_provider(provider_slug, query, filters=filters)
+    response = search_provider(provider_slug, query, filters=filters, organization=workspace.organization)
     return JsonResponse(response.to_dict())
 
 

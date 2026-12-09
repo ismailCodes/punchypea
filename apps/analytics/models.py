@@ -130,3 +130,28 @@ class ProviderQuotaBlock(models.Model):
     def __str__(self) -> str:
         scope = f"/{self.quota_scope}" if self.quota_scope else ""
         return f"{self.platform}{scope} blocked until {self.blocked_until:%Y-%m-%d %H:%M}"
+
+
+class WeeklyDigest(models.Model):
+    """Weekly workspace performance aggregation and optional BYOK AI narrative."""
+
+    workspace = models.ForeignKey(
+        "workspaces.Workspace",
+        on_delete=models.CASCADE,
+        related_name="weekly_digests",
+    )
+    period_start = models.DateField()
+    period_end = models.DateField()
+    summary_json = models.JSONField(default=dict)
+    ai_narrative = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "analytics_weekly_digest"
+        ordering = ["-period_end", "-created_at"]
+        indexes = [
+            models.Index(fields=["workspace", "-period_end", "-created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.workspace_id} · {self.period_start} to {self.period_end}"

@@ -213,6 +213,33 @@ class IdeaMedia(models.Model):
         return f"IdeaMedia(pos={self.position}): {self.media_asset.filename}"
 
 
+class IdeaReference(models.Model):
+    """Competitor reference video attached to an Idea card."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    idea = models.ForeignKey(
+        Idea,
+        on_delete=models.CASCADE,
+        related_name="references",
+    )
+    title = models.CharField(max_length=255)
+    url = models.URLField(max_length=500)
+    platform = models.CharField(max_length=40, default="youtube")
+    channel_name = models.CharField(max_length=255, blank=True, default="")
+    view_count = models.BigIntegerField(null=True, blank=True)
+    thumbnail_url = models.URLField(max_length=500, blank=True, default="")
+    published_at = models.DateTimeField(null=True, blank=True)
+    fetched_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "composer_idea_reference"
+        unique_together = [("idea", "url")]
+        ordering = ["-view_count", "-fetched_at"]
+
+    def __str__(self):
+        return f"{self.platform}: {self.title[:60]}"
+
+
 class Post(models.Model):
     """A piece of content created in the composer.
 

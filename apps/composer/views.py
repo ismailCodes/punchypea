@@ -19,6 +19,7 @@ from django.db import models, transaction
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
 from django.utils.text import get_text_list
@@ -860,7 +861,7 @@ def compose(request, workspace_id, post_id=None):
         "account_scope": account_filter if (post_id and account_filter) else "",
         "failed_platform_posts": failed_platform_posts,
         "failed_first_comments": failed_first_comments,
-        "unsplash_enabled": bool(settings.UNSPLASH_ACCESS_KEY),
+        "unsplash_enabled": bool(_resolve_unsplash_access_key(workspace)),
     }
     return render(request, "composer/compose.html", context)
 
@@ -1890,6 +1891,13 @@ def _as_str(value):
     return value if isinstance(value, str) else ""
 
 
+def _resolve_unsplash_access_key(workspace):
+    from apps.credentials.integrations_registry import resolve_integration_credentials
+
+    creds = resolve_integration_credentials(workspace.organization, "unsplash")
+    return (creds or {}).get("access_key", "")
+
+
 @login_required
 @require_GET
 def unsplash_search(request, workspace_id):
@@ -1898,9 +1906,10 @@ def unsplash_search(request, workspace_id):
     Returns results trimmed to what the composer modal needs. Grid images are
     hotlinked from the Unsplash CDN per their API guidelines.
     """
-    _get_workspace(request, workspace_id)
+    workspace = _get_workspace(request, workspace_id)
+    access_key = _resolve_unsplash_access_key(workspace)
 
-    if not settings.UNSPLASH_ACCESS_KEY:
+    if not access_key:
         return JsonResponse({"error": UNSPLASH_NOT_CONFIGURED}, status=503)
 
     query = request.GET.get("q", "").strip()
@@ -1912,7 +1921,7 @@ def unsplash_search(request, workspace_id):
             f"{UNSPLASH_API_BASE}/search/photos",
             params={"query": query, "page": 1, "per_page": 24},
             headers={
-                "Authorization": f"Client-ID {settings.UNSPLASH_ACCESS_KEY}",
+                "Authorization": f"Client-ID {access_key}",
                 "Accept-Version": "v1",
             },
             timeout=10.0,
@@ -1966,8 +1975,9 @@ def unsplash_import(request, workspace_id, post_id=None):
     first, as Unsplash's guidelines require when a photo is actually used.
     """
     workspace = _get_workspace(request, workspace_id)
+    access_key = _resolve_unsplash_access_key(workspace)
 
-    if not settings.UNSPLASH_ACCESS_KEY:
+    if not access_key:
         return JsonResponse({"error": UNSPLASH_NOT_CONFIGURED}, status=503)
 
     try:
@@ -1990,7 +2000,7 @@ def unsplash_import(request, workspace_id, post_id=None):
     if post_id:
         post = get_object_or_404(Post, id=post_id, workspace=workspace)
 
-    auth_headers = {"Authorization": f"Client-ID {settings.UNSPLASH_ACCESS_KEY}"}
+    auth_headers = {"Authorization": f"Client-ID {access_key}"}
     new_assets = []
     attachments = []
     failed = 0
@@ -2817,6 +2827,22 @@ def create_landing(request, workspace_id):
 
     feeds = Feed.objects.for_workspace(workspace.id)
 
+    from apps.automations.models import AutomationRun
+    from apps.credentials.gates import get_feature_gate
+
+    discovery_gate = get_feature_gate(
+        workspace.organization,
+        "weekly_idea_discovery",
+        user=request.user,
+        return_url=request.get_full_path(),
+        has_free_fallback=feeds.exists(),
+    )
+    last_discovery_run = (
+        AutomationRun.objects.filter(workspace=workspace, workflow_key="weekly_idea_discovery")
+        .order_by("-created_at")
+        .first()
+    )
+
     context = {
         "workspace": workspace,
         "tab": tab,
@@ -2827,8 +2853,52 @@ def create_landing(request, workspace_id):
         "builtin_templates": get_all_templates(),
         "template_categories": CATEGORIES,
         "feeds": feeds,
+        "discovery_gate": discovery_gate,
+        "last_discovery_run": last_discovery_run,
     }
     return render(request, "composer/create_landing.html", context)
+
+
+@login_required
+@require_permission("create_posts")
+@require_POST
+def idea_discover(request, workspace_id):
+    """Run weekly idea discovery immediately via YouTube Data API and/or workspace RSS feeds."""
+    from apps.automations.services import run_weekly_idea_discovery_for_workspace
+    from apps.credentials.gates import get_feature_gate
+
+    workspace = _get_workspace(request, workspace_id)
+    has_feeds = Feed.objects.for_workspace(workspace.id).exists()
+    discovery_gate = get_feature_gate(
+        workspace.organization,
+        "weekly_idea_discovery",
+        user=request.user,
+        return_url=request.META.get("HTTP_REFERER")
+        or reverse("composer:create_landing", kwargs={"workspace_id": workspace.id}),
+        has_free_fallback=has_feeds,
+    )
+    if not discovery_gate["allowed"] and not discovery_gate["fallback_active"]:
+        return render(
+            request,
+            "credentials/_integration_required.html",
+            {"gate": discovery_gate},
+            status=412,
+        )
+
+    run, _created = run_weekly_idea_discovery_for_workspace(
+        workspace,
+        triggered_by="manual",
+        user=request.user,
+    )
+    if request.headers.get("HX-Request"):
+        resp = render(
+            request,
+            "composer/partials/discovery_status.html",
+            {"last_discovery_run": run, "discovery_gate": discovery_gate},
+        )
+        resp["HX-Trigger"] = "ideaChanged"
+        return resp
+    return redirect("composer:create_landing", workspace_id=workspace.id)
 
 
 @login_required
@@ -4352,10 +4422,92 @@ def _render_idea_body(text):
 @require_GET
 def idea_page(request, workspace_id, idea_id):
     """Read an idea's full plan on its own page."""
+    from apps.automations.models import AutomationRun
+    from apps.credentials.gates import get_feature_gate
+
     workspace = _get_workspace(request, workspace_id)
     idea = get_object_or_404(Idea.objects.select_related("group"), id=idea_id, workspace=workspace)
+    ref_gate = get_feature_gate(
+        workspace.organization,
+        "idea_reference_lookup",
+        user=request.user,
+        return_url=request.get_full_path(),
+    )
+    active_ref_run = (
+        AutomationRun.objects.filter(
+            workspace=workspace,
+            workflow_key="idea_reference_lookup",
+            target_id=str(idea.id),
+        )
+        .order_by("-created_at")
+        .first()
+    )
+    references = list(idea.references.all())
     return render(
         request,
         "composer/idea_page.html",
-        {"workspace": workspace, "idea": idea, "body": _render_idea_body(idea.description)},
+        {
+            "workspace": workspace,
+            "idea": idea,
+            "body": _render_idea_body(idea.description),
+            "ref_gate": ref_gate,
+            "references": references,
+            "active_ref_run": active_ref_run,
+        },
+    )
+
+
+def _idea_references_context(workspace, idea):
+    from apps.automations.models import AutomationRun
+
+    active_ref_run = (
+        AutomationRun.objects.filter(
+            workspace=workspace,
+            workflow_key="idea_reference_lookup",
+            target_id=str(idea.id),
+        )
+        .order_by("-created_at")
+        .first()
+    )
+    return {
+        "workspace": workspace,
+        "idea": idea,
+        "references": list(idea.references.all()),
+        "active_ref_run": active_ref_run,
+    }
+
+
+@login_required
+@require_permission("create_posts")
+@require_POST
+def idea_find_references(request, workspace_id, idea_id):
+    """Enqueue a competitor reference lookup for an Idea card (gated by integration)."""
+    from apps.automations.services import enqueue_idea_reference_lookup
+    from apps.credentials.gates import require_feature_gate
+
+    workspace = _get_workspace(request, workspace_id)
+    idea = get_object_or_404(Idea, id=idea_id, workspace=workspace)
+
+    @require_feature_gate("idea_reference_lookup")
+    def _gated(req, **_kw):
+        enqueue_idea_reference_lookup(idea)
+        return render(
+            req,
+            "composer/partials/idea_references.html",
+            _idea_references_context(workspace, idea),
+        )
+
+    return _gated(request, workspace_id=workspace_id)
+
+
+@login_required
+@require_GET
+def idea_references_status(request, workspace_id, idea_id):
+    """Return HTMX partial with latest competitor references and polling state."""
+    workspace = _get_workspace(request, workspace_id)
+    idea = get_object_or_404(Idea, id=idea_id, workspace=workspace)
+    return render(
+        request,
+        "composer/partials/idea_references.html",
+        _idea_references_context(workspace, idea),
     )

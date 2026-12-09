@@ -1,15 +1,21 @@
-"""Unsplash provider adapter — reuses PunchyPea's UNSPLASH_ACCESS_KEY when configured."""
+"""Unsplash provider adapter — resolves UNSPLASH_ACCESS_KEY from env or org ExternalIntegration."""
 
 from __future__ import annotations
 
 from urllib.parse import quote_plus
 
 import httpx
-from django.conf import settings
+
+from apps.credentials.integrations_registry import resolve_integration_credentials
 
 from .base import ShotProvider, ShotSearchResponse, ShotSearchResult
 
 UNSPLASH_API_BASE = "https://api.unsplash.com"
+
+
+def _resolve_access_key(organization: object | None = None) -> str:
+    creds = resolve_integration_credentials(organization, "unsplash")
+    return (creds or {}).get("access_key", "")
 
 
 class UnsplashShotProvider(ShotProvider):
@@ -20,13 +26,20 @@ class UnsplashShotProvider(ShotProvider):
     supports_live_api = True
     homepage_url = "https://unsplash.com/"
 
-    def is_configured(self) -> bool:
-        return bool(getattr(settings, "UNSPLASH_ACCESS_KEY", ""))
+    def is_configured(self, *, organization: object | None = None) -> bool:
+        return bool(_resolve_access_key(organization))
 
-    def search(self, query: str, *, filters: dict[str, str] | None = None, limit: int = 16) -> ShotSearchResponse:
+    def search(
+        self,
+        query: str,
+        *,
+        filters: dict[str, str] | None = None,
+        limit: int = 16,
+        organization: object | None = None,
+    ) -> ShotSearchResponse:
         q = (query or "").strip() or "cinematic film lighting"
         external_url = f"https://unsplash.com/s/photos/{quote_plus(q)}"
-        access_key = getattr(settings, "UNSPLASH_ACCESS_KEY", "")
+        access_key = _resolve_access_key(organization)
         if not access_key:
             return ShotSearchResponse(
                 provider=self.slug,
@@ -34,7 +47,10 @@ class UnsplashShotProvider(ShotProvider):
                 query=q,
                 configured=False,
                 external_search_url=external_url,
-                notice="Unsplash search requires UNSPLASH_ACCESS_KEY in your environment. You can still paste any image URL or drop a local frame into the Shot Clipper.",
+                notice=(
+                    "Unsplash search requires UNSPLASH_ACCESS_KEY in your environment or an Unsplash integration key "
+                    "in Organization Settings. You can still paste any image URL or drop a local frame into the Shot Clipper."
+                ),
             )
 
         try:

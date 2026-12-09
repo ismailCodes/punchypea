@@ -283,6 +283,7 @@ ORG_PERMISSION_KEYS = (
     ("manage_intelligence_billing", "Manage Intelligence subscription + billing"),
     ("use_intelligence", "Use Intelligence tools"),
     ("manage_api_keys", "Issue and revoke Agent API keys for any workspace in the org"),
+    ("manage_integrations", "Configure organization external integrations and API keys"),
 )
 
 
@@ -291,11 +292,13 @@ BUILTIN_ORG_PERMISSIONS = {
         "manage_intelligence_billing",
         "use_intelligence",
         "manage_api_keys",
+        "manage_integrations",
     },
     OrgMembership.OrgRole.ADMIN: {
         "manage_intelligence_billing",
         "use_intelligence",
         "manage_api_keys",
+        "manage_integrations",
     },
     OrgMembership.OrgRole.MEMBER: {
         "use_intelligence",

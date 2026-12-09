@@ -143,6 +143,10 @@ def workspace_settings(request, workspace_id):
     can_archive = is_owner_or_manager and not workspace.is_archived and not is_last_active
     can_delete = is_owner_or_manager and not is_last_active
 
+    from apps.automations.settings import build_workflows_settings_context
+
+    wf_ctx = build_workflows_settings_context(workspace, request.user)
+
     return render(
         request,
         "workspaces/settings.html",
@@ -152,6 +156,7 @@ def workspace_settings(request, workspace_id):
             "is_owner_or_manager": is_owner_or_manager,
             "can_archive": can_archive,
             "can_delete": can_delete,
+            **wf_ctx,
         },
     )
 
