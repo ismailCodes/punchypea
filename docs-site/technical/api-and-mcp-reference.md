@@ -37,7 +37,7 @@ Post creation, media uploads, and inbox reply creation accept `idempotency_key` 
 | `POST /api/v1/posts/{post_id}/cancel` | Revert a scheduled post to draft | `create_posts` |
 | `POST /api/v1/media/` | Upload media asset (`multipart/form-data`) | `upload_media` |
 | `GET /api/v1/media/` & `GET /api/v1/media/{media_id}` | List or inspect media assets | Read scope |
-| `GET /api/v1/analytics/accounts/{account_id}` | Channel summary (`7`–`90` days) | `view_analytics` |
+| `GET /api/v1/analytics/accounts/{account_id}` | Channel summary (`7` to `90` days) | `view_analytics` |
 | `GET /api/v1/analytics/posts/{post_id}` | Per-post analytics breakdown | `view_analytics` |
 | `GET /api/v1/inbox/` & `GET /api/v1/inbox/{message_id}` | List or read inbox threads | `use_inbox` |
 | `POST /api/v1/inbox/{message_id}/replies` | Draft reply (or `send: true` to send immediately) | `use_inbox` (+ `reply_from_inbox`) |
@@ -85,7 +85,7 @@ Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotent
 | `delete_board` | `W`, `D` | `create_posts` | Archive (soft-delete) a Visual Canvas board. |
 | `create_board_item` | `W` | `create_posts` | Create note, column, checklist, shot_ref, image, link, swatch, or subboard item. |
 | `update_board_item` | `W`, `Id` | `create_posts` | Update item title/payload/color/coordinates or move into/out of a column or unsorted tray. |
-| `delete_board_item` | `W`, `D` | `create_posts` | Delete item or column (detaching child cards cleanly onto the canvas). |
+| `delete_board_item` | `W`, `D` | `create_posts` | Delete item or column (detaching child cards onto the canvas). |
 | `create_board_edge` | `W` | `create_posts` | Draw a directed SVG connector arrow between two board items. |
 | `delete_board_edge` | `W`, `D` | `create_posts` | Delete an SVG connector arrow. |
 | `board_to_idea` | `W` | `create_posts` | Export a Visual Canvas board into a structured Markdown Composer Idea. |
@@ -156,7 +156,7 @@ Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotent
 
 | Tool | Flags | Required Permission | Purpose |
 |---|---|---|---|
-| `get_account_analytics` | `RO`, `Id` | `view_analytics` + allowlist | Rolling 7–90 day channel summary, daily sparklines, and follower growth. |
+| `get_account_analytics` | `RO`, `Id` | `view_analytics` + allowlist | Rolling 7 to 90 day channel summary, daily sparklines, and follower growth. |
 | `get_post_analytics` | `RO`, `Id` | `view_analytics` + allowlist | Per-post metrics breakdown and daily since-publish sparklines. |
 
 ### Unified Inbox (`6` tools)
@@ -170,7 +170,7 @@ Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotent
 | `discard_reply_draft` | `W`, `D` | `use_inbox` + allowlist | Delete a draft or failed reply. |
 | `send_reply` | `W`, `OW` | `reply_from_inbox` + allowlist | Deliver reply to platform (honors Meta 24h customer window). |
 
-### Intelligence (`2` tools — opt-in)
+### Intelligence (`2` tools, opt-in)
 
 | Tool | Flags | Required Permission | Purpose |
 |---|---|---|---|
@@ -182,9 +182,9 @@ Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotent
 ## MCP Resources (`3` Static + `6` URI Templates)
 
 **Static Resources (`resources/list`):**
-- `punchypea://workspaces` (`application/json`) — Accessible workspaces, roles, permissions, accounts, and counts.
-- `punchypea://agenda/cross-workspace` (`application/json`) — 14-day cross-workspace schedule, custom events, drafts, and approval queue.
-- `punchypea://shot-providers` (`application/json`) — Configured Shot Inspiration adapters and filter options.
+- `punchypea://workspaces` (`application/json`): Accessible workspaces, roles, permissions, accounts, and counts.
+- `punchypea://agenda/cross-workspace` (`application/json`): 14-day cross-workspace schedule, custom events, drafts, and approval queue.
+- `punchypea://shot-providers` (`application/json`): Configured Shot Inspiration adapters and filter options.
 
 **Resource Templates (`resources/templates/list`):**
 - `punchypea://workspaces/{workspace_id}/overview` (`application/json`)
@@ -196,8 +196,8 @@ Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotent
 
 ## MCP Workflow Prompts (`5` Prompts)
 
-1. **`plan_video_from_brief`** (`topic`, optional `workspace_slug`, `target_platform`) — Spins up a `youtube_preproduction` board, searches & clips shot references with framing and lighting notes, populates beats/checklists, and offers Composer promotion.
-2. **`weekly_cross_workspace_roundup`** (optional `days`, `focus`) — Executive roundup across all workspaces covering schedule, approvals, inbox, and analytics deltas.
-3. **`build_shot_moodboard`** (`concept`, optional `visual_mood`, `workspace_slug`) — Curates a `moodboard` canvas with multi-provider frame searches, framing/lens references, lighting notes, and SVG flow arrows.
-4. **`repurpose_top_post`** (optional `post_id`, `target_platforms`, `workspace_slug`) — Audits top-performing posts and creates channel-adapted drafts respecting `char_limit` and `escaped_chars`.
-5. **`triage_approvals_and_inbox`** (optional `workspace_slug`) — Surfaces approval blockers and stages `create_reply_draft` responses for human confirmation without auto-sending.
+1. **`plan_video_from_brief`** (`topic`, optional `workspace_slug`, `target_platform`): Spins up a `youtube_preproduction` board, searches & clips shot references with framing and lighting notes, populates beats/checklists, and offers Composer promotion.
+2. **`weekly_cross_workspace_roundup`** (optional `days`, `focus`): Executive roundup across all workspaces covering schedule, approvals, inbox, and analytics deltas.
+3. **`build_shot_moodboard`** (`concept`, optional `visual_mood`, `workspace_slug`): Curates a `moodboard` canvas with multi-provider frame searches, framing/lens references, lighting notes, and SVG flow arrows.
+4. **`repurpose_top_post`** (optional `post_id`, `target_platforms`, `workspace_slug`): Audits top-performing posts and creates channel-adapted drafts respecting `char_limit` and `escaped_chars`.
+5. **`triage_approvals_and_inbox`** (optional `workspace_slug`): Surfaces approval blockers and stages `create_reply_draft` responses for human confirmation without auto-sending.

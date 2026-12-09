@@ -1,6 +1,6 @@
 # Cross-Channel Analytics
 
-Read native channel metrics across **7D, 30D, and 90D** windows, inspect daily trend charts, sort individual post performance, and rely on honest attribution that distinguishes first-party platform metrics from computed ratios.
+Read native channel metrics across **7D, 30D, and 90D** windows, inspect daily trend charts, sort individual post performance, and rely on clear attribution that separates first-party platform metrics from computed ratios.
 
 ## Channel Overview & Trend Charts (`/workspace/<id>/analytics/`)
 
@@ -27,8 +27,8 @@ YouTube analytics follows strict channel reporting fidelity (`apps/analytics/you
 
 - **Metrics Tracked:** Views, total watch time, average percentage viewed, likes, comments, shares, and subscribers gained.
 - **Pacific Calendar Windows:** `7`, `30`, and `90`-day windows always align to **`America/Los_Angeles` (Pacific)** calendar dates ending **yesterday**, matching YouTube Studio's reporting cutoff.
-- **Whole-Period Native Totals (`180`-day daily cache):** Headline period figures and averages come straight from YouTube Analytics API period queries (`YouTubePeriodReport`) rather than averaging daily percentages. Missing daily reports remain unavailable—PunchyPea never back-calculates missing daily gaps from lifetime totals, and never fabricates a synthetic YouTube engagement rate.
-- **24-Hour Freshness Guard:** `sync_channel_reports` avoids redundant YouTube Analytics API calls within 24 hours unless explicitly forced, and isolates updates inside atomic generation checks so revoked authorizations clean up cleanly.
+- **Whole-Period Native Totals (`180`-day daily cache):** Headline period figures and averages come straight from YouTube Analytics API period queries (`YouTubePeriodReport`) rather than averaging daily percentages. Missing daily reports stay unavailable. PunchyPea never back-calculates missing daily gaps from lifetime totals, and never fabricates a synthetic YouTube engagement rate.
+- **24-Hour Freshness Guard:** `sync_channel_reports` avoids redundant YouTube Analytics API calls within 24 hours unless explicitly forced, and isolates updates inside atomic generation checks so revoked authorizations clear out properly.
 
 ## Interactive All-Posts Table & Slide-Out Post Drawer
 

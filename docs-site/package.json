@@ -2,7 +2,7 @@
   "name": "punchypea-docs",
   "version": "1.0.0",
   "private": true,
-  "description": "Official documentation for PunchyPea — open-source, self-hosted pre-production canvas, social publishing, and MCP studio.",
+  "description": "Official documentation for PunchyPea: open-source, self-hosted Visual Canvas, social publishing, and MCP studio.",
   "type": "module",
   "scripts": {
     "docs:dev": "vitepress dev",

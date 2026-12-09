@@ -15,20 +15,20 @@ All OAuth callbacks share the same route pattern (`{APP_URL}` must use `https://
 | **Facebook** | `{APP_URL}/social-accounts/callback/facebook/` | `{APP_URL}/webhooks/facebook/` |
 | **Instagram (FB Login)** | `{APP_URL}/social-accounts/callback/instagram/` | `{APP_URL}/webhooks/facebook/` |
 | **Instagram (Direct Login)** | `{APP_URL}/social-accounts/callback/instagram_login/` | `{APP_URL}/webhooks/instagram_login/` |
-| **Threads** | `{APP_URL}/social-accounts/callback/threads/` | — |
-| **LinkedIn Personal** | `{APP_URL}/social-accounts/callback/linkedin_personal/` | — |
-| **LinkedIn Company** | `{APP_URL}/social-accounts/callback/linkedin_company/` | — |
-| **TikTok** | `{APP_URL}/social-accounts/callback/social1/` *(note `social1`)* | — |
-| **YouTube** | `{APP_URL}/social-accounts/callback/youtube/` | — |
-| **Google Business Profile** | `{APP_URL}/social-accounts/callback/google_business/` | — |
-| **Pinterest** | `{APP_URL}/social-accounts/callback/pinterest/` | — |
-| **Bluesky / Mastodon / DEV.to** | No OAuth developer app needed | — |
+| **Threads** | `{APP_URL}/social-accounts/callback/threads/` | None |
+| **LinkedIn Personal** | `{APP_URL}/social-accounts/callback/linkedin_personal/` | None |
+| **LinkedIn Company** | `{APP_URL}/social-accounts/callback/linkedin_company/` | None |
+| **TikTok** | `{APP_URL}/social-accounts/callback/social1/` *(note `social1`)* | None |
+| **YouTube** | `{APP_URL}/social-accounts/callback/youtube/` | None |
+| **Google Business Profile** | `{APP_URL}/social-accounts/callback/google_business/` | None |
+| **Pinterest** | `{APP_URL}/social-accounts/callback/pinterest/` | None |
+| **Bluesky / Mastodon / DEV.to** | No OAuth developer app needed | None |
 
 ---
 
 ## Meta (Facebook, Instagram & Threads)
 
-One Meta **Business** app covers Facebook, Instagram (both Facebook Login and Instagram Login), and Threads—with distinct App IDs/Secrets where noted below.
+One Meta **Business** app covers Facebook, Instagram (both Facebook Login and Instagram Login), and Threads, with distinct App IDs/Secrets where noted below.
 
 ### 1. Facebook & Instagram (via Facebook Login)
 1. Create a **Business** app in [Meta for Developers](https://developers.facebook.com/) and copy the plain **App ID** and **App Secret** (`PLATFORM_FACEBOOK_APP_ID`, `PLATFORM_FACEBOOK_APP_SECRET`).
@@ -83,14 +83,14 @@ YouTube and Google Business Profile share `PLATFORM_GOOGLE_CLIENT_ID` and `PLATF
 
 ## LinkedIn (Personal Path A vs. Company Path B)
 
-LinkedIn separates OIDC+Share from the **Community Management API**—they are mutually exclusive on a single LinkedIn Developer app:
+LinkedIn separates OIDC+Share from the **Community Management API**. They are mutually exclusive on a single LinkedIn Developer app:
 
-- **Path A — Personal Only (`PLATFORM_LINKEDIN_PERSONAL_CLIENT_ID` / `SECRET`):**
+- **Path A: Personal Only (`PLATFORM_LINKEDIN_PERSONAL_CLIENT_ID` / `SECRET`):**
   - Products (auto-approved): **Sign In with LinkedIn using OpenID Connect**, **Share on LinkedIn**
   - Redirect URI: `{APP_URL}/social-accounts/callback/linkedin_personal/`
   - Scopes: `openid`, `profile`, `email`, `w_member_social`
   - Tokens last ~60 days without refresh tokens and do not include personal inbox comments.
-- **Path B — Company Pages + Full Personal (`PLATFORM_LINKEDIN_COMPANY_CLIENT_ID` / `SECRET`):**
+- **Path B: Company Pages + Full Personal (`PLATFORM_LINKEDIN_COMPANY_CLIENT_ID` / `SECRET`):**
   - Product: **Community Management API** *(requires LinkedIn review & Company Page verification)*
   - Redirect URIs: `{APP_URL}/social-accounts/callback/linkedin_personal/` and `{APP_URL}/social-accounts/callback/linkedin_company/`
   - Scopes: `r_basicprofile`, `w_member_social`, `r_member_social`, `w_organization_social`, `r_organization_social`, `rw_organization_admin`

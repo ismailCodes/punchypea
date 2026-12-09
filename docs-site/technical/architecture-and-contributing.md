@@ -1,6 +1,6 @@
 # Architecture & Contributing
 
-PunchyPea is built on a modular Django 5.1 monolith paired with HTMX, Alpine.js, Tailwind CSS v4, and a two-thread PostgreSQL background worker—designed for low operational overhead and straightforward contributions.
+PunchyPea is built on a modular Django 5.1 monolith paired with HTMX, Alpine.js, Tailwind CSS v4, and a two-thread PostgreSQL background worker, designed for low operational overhead and straightforward contributions.
 
 ## Application Architecture
 
@@ -112,5 +112,5 @@ Never commit secrets or real API tokens (`gitleaks` runs automatically via pre-c
 
 - **Centralized Rebranding:** Customize `APP_BRAND_NAME`, `APP_BRAND_TAGLINE`, `APP_SUPPORT_EMAIL`, `APP_SOURCE_URL`, and `APP_MCP_SERVER_NAME` via environment variables or defaults in `config/brand.py`, and adjust CSS color tokens inside `theme/static_src/src/styles.css`.
 - **GNU AGPL-3.0 Obligations:** PunchyPea is licensed under **GNU AGPL-3.0** (`LICENSE`), built as a community fork of BrightBean Studio.
-  - Free to self-host internally for creators, teams, or multi-client agencies with zero per-seat fees.
+  - Free to self-host internally for creators, teams, or multi-client agencies with no per-seat fees.
   - Under **AGPL-3.0 Section 13**, if you modify PunchyPea and expose it over a network to external users (including clients or SaaS customers), you must keep prominent notice & source-link attribution (`BRAND_SOURCE_URL` / footer `Source` link) and provide the complete corresponding modified source code under GNU AGPL-3.0.

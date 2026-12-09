@@ -1,6 +1,6 @@
 # Unified Inbox & Client Approvals
 
-Clear comments, mentions, DMs, and reviews across every connected channel from one split-pane inbox—and route video cuts through multi-stage approvals with **HTTP 206 byte-range previews** and **30-day passwordless client magic links**.
+Clear comments, mentions, DMs, and reviews across every connected channel from one split-pane inbox. Route video cuts through multi-stage approvals with **HTTP 206 byte-range previews** and **30-day passwordless client magic links**.
 
 ## Unified Social Inbox (`/workspace/<id>/inbox/`)
 
@@ -37,9 +37,9 @@ Configure each workspace's `approval_workflow_mode` inside **Workspace Settings 
 ![Publish Approvals Queue displaying Changes Requested, Pending Review, and Pending Client rows with Short/Long badges, Preview button, View changes diff, and shared-with-client comment thread](/images/desktop/approvals.png)
 
 ### Built for Video Reviewers & Agencies
-- **Preview Modal with 720p Proxies + HTTP `206` Scrubbing:** Clicking **Preview** opens an inline video player served over `serve_ranged` (`HTTP 206 Partial Content`, `16 MB` max chunks, `script-src 'none'`). Run `python manage.py make_previews` to pre-generate **720p (~2 Mbps) H.264/AAC proxies** so 4K originals never stall reviewers on cellular connections—proxies auto-delete once a post leaves `pending_review`.
+- **Preview Modal with 720p Proxies + HTTP `206` Scrubbing:** Clicking **Preview** opens an inline video player served over `serve_ranged` (`HTTP 206 Partial Content`, `16 MB` max chunks, `script-src 'none'`). Run `python manage.py make_previews` to pre-generate **720p (~2 Mbps) H.264/AAC proxies** so 4K originals never stall reviewers on cellular connections. Proxies auto-delete once a post leaves `pending_review`.
 - **Word-Level Version Diffs:** Click **View changes** (`v2`, `v3`) to inspect exact caption and media revisions between approval rounds.
-- **Visibility-Scoped Comment Threads:** Post `internal` comments (hidden from `client` and `viewer` roles and external portal users) or toggle **shared with client** (`external`) so feedback stays cleanly partitioned.
+- **Visibility-Scoped Comment Threads:** Post `internal` comments (hidden from `client` and `viewer` roles and external portal users) or toggle **shared with client** (`external`) so feedback stays separated.
 - **Approve, Request Changes, Reject & Hold/Resume:** Pause an approved post temporarily (`Put on Hold`) or resume (`Resume`) without losing its audit trail (`ApprovalAction`), or batch-select rows for multi-post approval.
 
 ### 30-Day Passwordless Magic-Link Client Portal (`/portal/`)
@@ -47,4 +47,4 @@ Configure each workspace's `approval_workflow_mode` inside **Workspace Settings 
 In **Workspace Settings → Client Portal**, generate **30-day passwordless magic links** (`MagicLinkToken`) for external clients:
 
 - Clients open their private portal URL without creating passwords or remembering logins.
-- They can stream review videos inline, compare version notes, leave external comments, **Approve**, **Request Changes**, **Reject**, or **Put on Hold** on `Pending Client` deliverables, and view published posts—with internal agency notes completely redacted.
+- They can stream review videos inline, compare version notes, leave external comments, **Approve**, **Request Changes**, **Reject**, or **Put on Hold** on `Pending Client` deliverables, and view published posts with internal agency notes completely redacted.

@@ -1,6 +1,6 @@
 # Ideas Board & Standalone Reader
 
-Capture hooks, episode briefs, and rough production notes in a Kanban board—then read long-form scripts cleanly in the standalone **Idea Reader**, enforce optional column readiness rules, or launch directly into a 2D **Visual Canvas**.
+Capture hooks, episode briefs, and rough production notes in a Kanban board. Read long-form scripts in the full-page **Idea Reader**, turn on optional column readiness rules, or jump straight into a 2D **Visual Canvas**.
 
 ## Kanban Ideas Board (`/workspace/<id>/create/`)
 
@@ -14,7 +14,7 @@ Open **Create Idea** in the left navigation rail to switch between three workspa
 
 ![Kanban Ideas board with Backlog, Scripting, Ready to Record, and Editing & Grade columns](/images/desktop/ideas-board.png)
 
-![Kanban Ideas board rendered cleanly on mobile viewport](/images/mobile/ideas-mobile.png)
+![Kanban Ideas board rendered on a mobile viewport](/images/mobile/ideas-mobile.png)
 
 </div>
 
@@ -27,7 +27,7 @@ Each Idea card stores:
 
 ## Standalone Idea Reader
 
-Clicking **Open** on any Idea card navigates to the full-page **Idea Reader** (`/workspace/<workspace_id>/ideas/<idea_id>/`). Instead of squeezing multi-section shooting briefs inside a narrow modal, the Reader renders structured headings (`## Concept & Curiosity Hook`, `## Visual Approach & Camera Blocking`, `## Lighting Diagram`), bullet lists, attached stills, status tags, and a primary **Open Canvas** button in one distraction-free layout.
+Clicking **Open** on any Idea card navigates to the full-page **Idea Reader** (`/workspace/<workspace_id>/ideas/<idea_id>/`). Instead of squeezing multi-section shooting briefs inside a narrow modal, the Reader renders structured headings (`## Concept & Curiosity Hook`, `## Visual Approach & Camera Blocking`, `## Lighting Diagram`), bullet lists, attached stills, status tags, and a primary **Open Canvas** button in a dedicated reading layout.
 
 ![Standalone Idea Reader displaying structured sections, metadata tags, and Open Canvas CTA](/images/desktop/idea-reader.png)
 
@@ -45,7 +45,7 @@ Teams and automated pipelines often suffer when half-written cards get dragged i
 Column gating is **completely off by default**. Standard installations let team members move cards freely across all columns until you explicitly configure `IDEA_GATE_WORKSPACES` and `IDEA_GATE_COLUMN`.
 :::
 
-When enabled, PunchyPea validates the card's markdown description before allowing moves into the target column—across **both** the Kanban drag-and-drop UI and the REST/MCP APIs (`HTTP 409` / structured MCP error listing every missing item).
+When enabled, PunchyPea validates the card's markdown description before allowing moves into the target column, across **both** the Kanban drag-and-drop UI and the REST/MCP APIs (`HTTP 409` / structured MCP error listing every missing item).
 
 ### Gate Environment Variables
 
@@ -72,12 +72,12 @@ IDEA_GATE_REQUIRED_FIELDS={"Target Length":"target\\s+length","Lens":"lens"}
 
 ## Programmatic Access (`/api/v1/ideas/*` & MCP)
 
-Agents and scripts can manage Kanban columns and briefs cleanly over either REST or MCP:
+Agents and scripts can manage Kanban columns and briefs over either REST or MCP:
 
 - **REST Endpoints (`apps/api/routers/ideas.py`):**
-  - `GET /api/v1/ideas/groups/` — List Kanban columns and card counts
-  - `GET /api/v1/ideas/` — List ideas (filter by `group` or `tag`)
-  - `GET /api/v1/ideas/{idea_id}` — Fetch full card markdown, tags, and linked post/board metadata
-  - `POST /api/v1/ideas/` — Create an idea (`create_posts` required; enforces `IDEA_GATE_*` if created directly in the gated column)
-  - `PATCH /api/v1/ideas/{idea_id}` — Update title/description/tags or move columns (`create_posts` required; returns `409` with specific missing sections/fields if blocked by the gate)
+  - `GET /api/v1/ideas/groups/`: List Kanban columns and card counts
+  - `GET /api/v1/ideas/`: List ideas (filter by `group` or `tag`)
+  - `GET /api/v1/ideas/{idea_id}`: Fetch full card markdown, tags, and linked post/board metadata
+  - `POST /api/v1/ideas/`: Create an idea (`create_posts` required; enforces `IDEA_GATE_*` if created directly in the gated column)
+  - `PATCH /api/v1/ideas/{idea_id}`: Update title/description/tags or move columns (`create_posts` required; returns `409` with specific missing sections/fields if blocked by the gate)
 - **MCP Tools (8):** `list_idea_groups`, `list_ideas`, `get_idea`, `create_idea`, `update_idea`, `delete_idea`, `idea_to_board`, `convert_idea_to_post`.

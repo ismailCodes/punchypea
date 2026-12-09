@@ -1,6 +1,6 @@
 # Workspaces & Roles
 
-PunchyPea uses a two-tier tenant hierarchy—**Organizations** contain one or more **Workspaces**—paired with fine-grained role-based access control (RBAC) across both web sessions and API/MCP credentials.
+PunchyPea uses a two-tier tenant hierarchy where **Organizations** contain one or more **Workspaces**, paired with fine-grained role-based access control (RBAC) across both web sessions and API/MCP credentials.
 
 ## Organizations vs. Workspaces
 
@@ -11,7 +11,7 @@ PunchyPea uses a two-tier tenant hierarchy—**Organizations** contain one or mo
 
 You can switch between workspaces at any time using the workspace switcher at the top left of the sidebar, or open **All Calendars** inside Organization Settings to view scheduled posts across every workspace in your org color-coded by workspace.
 
-::: tip Zero-Channel Workspaces Are First-Class
+::: tip Workspaces Work Without Connected Channels
 You do not need to connect social accounts before using a workspace. Visual Canvas boards, Shot Inspiration clipping, Ideas Kanban, Media Library storage, custom calendar milestones, and `workspace_only` MCP API keys all work on workspaces with `0` connected social profiles.
 :::
 
@@ -23,7 +23,7 @@ Organization-level actions use three built-in `OrgMembership.OrgRole` tiers (`ap
 |---|:---:|:---:|:---:|
 | **Owner** (`owner`) | ✓ | ✓ | ✓ |
 | **Admin** (`admin`) | ✓ | ✓ | ✓ |
-| **Member** (`member`) | — | ✓ | — |
+| **Member** (`member`) | - | ✓ | - |
 
 Only organization **Owners** and **Admins** can open **Settings → MCP & AI Studio** to issue, edit, or revoke `bb_studio_` Agent API keys or execute probes in the Live Read-Only Sandbox.
 
@@ -37,19 +37,19 @@ Exact mappings defined in `BUILTIN_ROLE_PERMISSIONS` (`apps/members/models.py`):
 
 | Permission Key | What It Gates | `owner` | `manager` | `editor` | `contributor` | `client` | `viewer` |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| `create_posts` | Create/edit drafts, Ideas, Visual Canvas boards/cards/edges, Shot clips, custom calendar events, submit for review | ✓ | ✓ | ✓ | ✓ | — | — |
-| `edit_others_posts` | Modify drafts and posts authored by other teammates | ✓ | ✓ | ✓ | — | — | — |
-| `approve_posts` | Approve, request changes, reject, put on hold, or resume posts in review | ✓ | ✓ | — | — | ✓ | — |
-| `publish_directly` | Schedule posts, publish immediately, re-time scheduled posts, enqueue to recurring queues | ✓ | ✓ | — | — | — | — |
-| `manage_social_accounts` | Connect, reconnect, or disconnect social channels | ✓ | ✓ | — | — | — | — |
-| `view_analytics` | View Analytics dashboard, post drawer metrics, and native YouTube reports | ✓ | ✓ | ✓ | — | ✓ | ✓ |
-| `use_inbox` | Read unified social inbox threads, internal notes, and draft replies | ✓ | ✓ | ✓ | — | — | — |
-| `reply_from_inbox` | Send replies to connected platforms from the inbox or MCP | ✓ | ✓ | ✓ | — | — | — |
-| `manage_workspace_settings` | Update workspace metadata, approval modes, queues, posting slots, and client settings | ✓ | — | — | — | — | — |
-| `upload_media` | Upload images/videos to the Media Library and Unsplash imports | ✓ | ✓ | ✓ | ✓ | — | — |
-| `edit_media` | Rename, crop/rotate, move, and tag Media Library assets | ✓ | ✓ | ✓ | ✓ | — | — |
-| `delete_media` | Permanently delete Media Library assets | ✓ | ✓ | ✓ | — | — | — |
-| `manage_media` | Manage shared folders, storage settings, and organization media rules | ✓ | ✓ | — | — | — | — |
+| `create_posts` | Create/edit drafts, Ideas, Visual Canvas boards/cards/edges, Shot clips, custom calendar events, submit for review | ✓ | ✓ | ✓ | ✓ | - | - |
+| `edit_others_posts` | Modify drafts and posts authored by other teammates | ✓ | ✓ | ✓ | - | - | - |
+| `approve_posts` | Approve, request changes, reject, put on hold, or resume posts in review | ✓ | ✓ | - | - | ✓ | - |
+| `publish_directly` | Schedule posts, publish immediately, re-time scheduled posts, enqueue to recurring queues | ✓ | ✓ | - | - | - | - |
+| `manage_social_accounts` | Connect, reconnect, or disconnect social channels | ✓ | ✓ | - | - | - | - |
+| `view_analytics` | View Analytics dashboard, post drawer metrics, and native YouTube reports | ✓ | ✓ | ✓ | - | ✓ | ✓ |
+| `use_inbox` | Read unified social inbox threads, internal notes, and draft replies | ✓ | ✓ | ✓ | - | - | - |
+| `reply_from_inbox` | Send replies to connected platforms from the inbox or MCP | ✓ | ✓ | ✓ | - | - | - |
+| `manage_workspace_settings` | Update workspace metadata, approval modes, queues, posting slots, and client settings | ✓ | - | - | - | - | - |
+| `upload_media` | Upload images/videos to the Media Library and Unsplash imports | ✓ | ✓ | ✓ | ✓ | - | - |
+| `edit_media` | Rename, crop/rotate, move, and tag Media Library assets | ✓ | ✓ | ✓ | ✓ | - | - |
+| `delete_media` | Permanently delete Media Library assets | ✓ | ✓ | ✓ | - | - | - |
+| `manage_media` | Manage shared folders, storage settings, and organization media rules | ✓ | ✓ | - | - | - | - |
 
 ### Custom Roles & Redaction Rules
 

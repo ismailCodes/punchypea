@@ -13,7 +13,7 @@ All configuration lives in `.env` (copied from `.env.example`) and is parsed in 
 | `APP_URL` | `http://localhost:8000` | Canonical public URL (`https://...`) used for OAuth callbacks, webhooks, and invite links. |
 | `DATABASE_URL` | `postgres://postgres:postgres@localhost:5432/brightbean` | PostgreSQL connection URL (or `sqlite:///db.sqlite3` for local Docker-free dev). |
 | `DJANGO_SETTINGS_MODULE` | `config.settings.development` (`manage.py`) / `production` (`wsgi.py`) | Override explicitly only when targeting non-default settings. |
-| `SIGNUP_MODE` | `open` | `open`, `invite`, or `closed`. Unrecognized values halt startup cleanly. |
+| `SIGNUP_MODE` | `open` | `open`, `invite`, or `closed`. Unrecognized values halt startup. |
 | `CUSTOM_SIGNUP_URL` | `""` | Custom marketing/waitlist URL (`https://...` or `/path`). Redirects disallowed signups when `SIGNUP_MODE!=open`. |
 | `BB_TRUSTED_PROXIES` | `""` | Comma-separated trusted proxy IPs for `X-Forwarded-For` IP resolution in rate-limiting & audit logs. |
 
@@ -114,4 +114,4 @@ All configuration lives in `.env` (copied from `.env.example`) and is parsed in 
 | `REDIS_URL` | `""` | Optional Redis cache backend for multi-worker setups. |
 | `SENTRY_DSN` | `""` | Optional Sentry error reporting DSN. |
 | `SENTRY_TRACES_SAMPLE_RATE` / `PROFILES_SAMPLE_RATE` | `0.1` / `0.0` | Keep profiling off on 512 MB instances. |
-| `INTELLIGENCE_INTERNAL_URL`, `INTELLIGENCE_PUBLIC_URL`, `STUDIO_DEPLOYMENT_ID`, `STUDIO_SHARED_SECRET`, `STUDIO_BASE_URL` | `""` | Optional hosted Intelligence integration. Leaving **any** blank keeps PunchyPea in pure OSS mode with zero billing UI (`INTELLIGENCE_ENABLED=false`). |
+| `INTELLIGENCE_INTERNAL_URL`, `INTELLIGENCE_PUBLIC_URL`, `STUDIO_DEPLOYMENT_ID`, `STUDIO_SHARED_SECRET`, `STUDIO_BASE_URL` | `""` | Optional hosted Intelligence integration. Leaving **any** blank keeps PunchyPea in pure OSS mode with no billing UI (`INTELLIGENCE_ENABLED=false`). |

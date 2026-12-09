@@ -4,7 +4,7 @@ export default defineConfig({
   lang: 'en-US',
   title: 'PunchyPea',
   description:
-    'Documentation for PunchyPea — open-source, self-hosted pre-production Visual Canvas, 11-platform social publishing, client approvals, and 58-tool MCP studio.',
+    'Documentation for PunchyPea: open-source, self-hosted Visual Canvas, 11-platform social publishing, client approvals, and a 58-tool MCP server.',
   base: '/docs/',
   cleanUrls: true,
   lastUpdated: true,
@@ -21,7 +21,7 @@ export default defineConfig({
       'meta',
       {
         property: 'og:title',
-        content: 'PunchyPea Documentation — Visual Canvas, Social Publishing & MCP Studio'
+        content: 'PunchyPea Docs | Visual Canvas, Social Publishing & MCP'
       }
     ],
     [
@@ -29,7 +29,7 @@ export default defineConfig({
       {
         property: 'og:description',
         content:
-          'Self-hosted pre-production moodboards, shot reference clipping, Ideas Kanban, 11-platform direct APIs, passwordless client portal, and 58-tool MCP 2025-03-26 server.'
+          'Self-hosted shoot moodboards, shot reference clipping, Ideas Kanban, 11-platform direct APIs, passwordless client approvals, and a 58-tool MCP 2025-03-26 server.'
       }
     ]
   ],

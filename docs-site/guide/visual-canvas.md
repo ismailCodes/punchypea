@@ -1,12 +1,12 @@
 # Visual Canvas & Shot Inspiration Studio
 
-Plan shoots, visual moodboards, lighting setups, beat sheets, and shot lists on a tactile 2D spatial workspace—and clip reference frames straight onto the board with framing, lighting, lens, and set notes.
+Plan shoots, moodboards, lighting setups, beat sheets, and shot lists on a 2D spatial canvas, then pin reference frames straight onto the board with framing, lighting, lens, and set notes.
 
 ## 2D Dot-Grid Spatial Canvas
 
 Open **Canvas** from the left sidebar (`apps/boards`) to create or open a board.
 
-- **Pan & Zoom Ergonomics:** Hold `Space + drag` or middle-mouse drag (or toggle the **Pan** pill in the bottom viewport bar) to pan across the dot-grid stage. Zoom smoothly from `0.35x` to `1.8x` with trackpad/wheel controls, `+` / `-`, or reset cleanly (`Fit` / `100%`). Each board persists its viewport coordinates (`viewport_json`).
+- **Pan & Zoom Ergonomics:** Hold `Space + drag` or middle-mouse drag (or toggle the **Pan** pill in the bottom viewport bar) to pan across the dot-grid stage. Zoom from `0.35x` to `1.8x` with trackpad/wheel controls, `+` / `-`, or reset (`Fit` / `100%`). Each board persists its viewport coordinates (`viewport_json`).
 - **Undo History:** Client-side `Ctrl/Cmd + Z` undo reverts recent card moves, edits, and deletions without losing flow.
 - **Unsorted Tray:** Park unplaced rough notes, links, or frames in the persistent **Unsorted** tray (`N Unsorted`) in the top toolbar until you decide where they belong on the grid.
 - **Portable JSON Snapshots:** Click **Snapshot** (`boards:board_snapshot`) in the top bar to inspect or download (`?download=1`) a portable JSON export of the entire board graph.
@@ -26,7 +26,7 @@ Drag from or click any tool in the left vertical rail to place spatial cards (`B
 | Kind | Slug | Purpose & Capabilities |
 |---|---|---|
 | **Note** | `note` | Freeform markdown card, quote callout, script/beat sheet, or dark section heading (`variant`). |
-| **Column** | `column` | Auto-stacking vertical container drop-zone that displays live child item counts and reflows cards cleanly when dragged in or out. |
+| **Column** | `column` | Auto-stacking vertical container drop-zone that displays live child item counts and reflows cards when dragged in or out. |
 | **Checklist** | `checklist` | Interactive gear, shot, or publishing readiness checklist with completion counts. |
 | **Shot Reference** | `shot_ref` | Cinematography still saved into your workspace Media Library alongside framing, lighting, lens, and camera-motion tags, film/DP credit, and set replication notes. |
 | **Image** | `image` | Still image linked from the workspace Media Library or directly uploaded. |
@@ -35,7 +35,7 @@ Drag from or click any tool in the left vertical rail to place spatial cards (`B
 | **Sub-Board** | `subboard` | Nested board portal (`12`-level maximum nesting depth with cycle checks and breadcrumb navigation). |
 
 ### Directed SVG Connector Arrows (`BoardEdge`)
-Select **Arrow** in the left rail to draw directed SVG curves linking any two cards or columns—ideal for mapping a visual hook to a lighting setup, shot sequence, or publishing deliverable. Connectors support `curved`, `solid` (straight), and `dashed` styles, optional labels, and custom hex colors.
+Select **Arrow** in the left rail to draw directed SVG curves linking any two cards or columns, useful for mapping a visual hook to a lighting setup, shot sequence, or publishing deliverable. Connectors support `curved`, `solid` (straight), and `dashed` styles, optional labels, and custom hex colors.
 
 ## Built-In Starter Templates
 
@@ -78,11 +78,11 @@ At the top of the Shot Inspiration drawer (`apps/boards/services/shot_clipper.py
 
 ## Idea ↔ Visual Canvas ↔ Composer Round-Trip
 
-PunchyPea eliminates manual copy-pasting between pre-production and publishing:
+PunchyPea removes manual copy-pasting between pre-production and publishing:
 
 1. **Idea → Canvas:** Click **Open Canvas** on any Idea card or Reader page to seed or open its linked pre-production board.
 2. **Canvas → Composer (`Promote to Post`):** Click **Promote to Post** in the top-right bar of any board (`boards:promote_to_post`). PunchyPea compiles script notes, shot checklists, shot notes, and attached `MediaAsset` images into a new draft `Post` and takes you straight into `/workspace/<id>/compose/<post_id>/`.
-3. **Agent Automation:** The exact same round-trip is available via MCP tools `idea_to_board`, `board_to_idea`, and `promote_board_to_post`, plus `punchypea://workspaces/{workspace_id}/boards/{board_id}/markdown` for clean Markdown context injection.
+3. **Agent Automation:** The exact same round-trip is available via MCP tools `idea_to_board`, `board_to_idea`, and `promote_board_to_post`, plus `punchypea://workspaces/{workspace_id}/boards/{board_id}/markdown` for Markdown context injection.
 
 ### Permissions
 - **Viewing & Exporting:** Accessible to every workspace member (`owner` down through `client` and `viewer`).

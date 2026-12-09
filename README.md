@@ -38,7 +38,7 @@ Full step-by-step creator walkthroughs with desktop &amp; mobile screenshots liv
 | Visual Canvas &amp; Shot Inspiration | Multi-Workspace MCP &amp; AI Studio |
 |---|---|
 | ![PunchyPea Visual Canvas](docs-site/public/images/desktop/canvas-board.png) | ![PunchyPea MCP &amp; AI Studio](docs-site/public/images/desktop/mcp-studio.png) |
-| **2D Dot-Grid Pre-Production:** Columns, checklists, sub-boards, SVG connectors, FilmGrab/Open Deck/ShotDeck handoff, and 1-click Shot Clipper into your Media Library. | **AI-Native Creator OS:** 58 annotated MCP tools, 3+6 resources, 5 prompts, OAuth 2.1 PKCE, multi-workspace keys, 1-click Claude/Cursor/Codex/Antigravity configs. |
+| **2D Dot-Grid Pre-Production:** Columns, checklists, sub-boards, SVG connectors, FilmGrab/Open Deck/ShotDeck handoff, and 1-click Shot Clipper into your Media Library. | **MCP & AI Studio:** 58 annotated MCP tools, 3+6 resources, 5 prompts, OAuth 2.1 PKCE, multi-workspace keys, 1-click Claude/Cursor/Codex/Antigravity configs. |
 
 | Cross-Channel Analytics (`7D` / `30D` / `90D`) | Visual Calendar &amp; Multi-Platform Publishing |
 |---|---|
@@ -48,11 +48,11 @@ Full step-by-step creator walkthroughs with desktop &amp; mobile screenshots liv
 
 ## About PunchyPea
 
-PunchyPea (PunchyPea Studio) is an open-source, self-hostable creator &amp; agency workspace platform built for video teams, solo creators, and AI-assisted workflows. Plan visual shot boards, vet ideas through a Kanban gate, compose and preview range-streamed video, schedule across 11 platforms (13 connectors), review client approvals without logins, track native analytics, triage your unified inbox, and connect Claude Code, Claude Desktop, Cursor, Codex, or Antigravity over MCP.
+PunchyPea is an open-source, self-hosted workspace for video creators, agencies, and social media teams. Plan shoots on a 2D visual canvas, track scripts on an Ideas board, review range-streamed video cuts with clients without logins, and publish directly to 11 social platforms (13 connectors). You also get native analytics, a unified inbox, and a 58-tool MCP server for Claude, Cursor, Codex, and Antigravity.
 
-> **New here?** Read the non-technical **[Usage Guide](https://punchypea.doublebr.me/docs/guide/)** on **[punchypea.doublebr.me/docs](https://punchypea.doublebr.me/docs/)** — or jump straight to the **[Docker Quickstart](https://punchypea.doublebr.me/docs/technical/docker-quickstart)** and **[System Requirements](https://punchypea.doublebr.me/docs/technical/requirements)**.
+> **New here?** Read the non-technical **[Usage Guide](https://punchypea.doublebr.me/docs/guide/)** on **[punchypea.doublebr.me/docs](https://punchypea.doublebr.me/docs/)**, or jump straight to the **[Docker Quickstart](https://punchypea.doublebr.me/docs/technical/docker-quickstart)** and **[System Requirements](https://punchypea.doublebr.me/docs/technical/requirements)**.
 
-Every feature ships out of the box with no per-seat, per-channel, or per-workspace fees. Platform integrations talk directly to official first-party APIs using your own credentials, and branding/theme tokens are centralized in [`config/brand.py`](config/brand.py) and [`theme/static_src/src/styles.css`](theme/static_src/src/styles.css).
+Every feature is included with no per-seat, per-channel, or per-workspace fees. Platform integrations talk directly to official first-party APIs using your own credentials, and branding/theme tokens are centralized in [`config/brand.py`](config/brand.py) and [`theme/static_src/src/styles.css`](theme/static_src/src/styles.css).
 
 ## Features
 
@@ -70,7 +70,7 @@ Every feature ships out of the box with no per-seat, per-channel, or per-workspa
 | **Media library** | Org- and workspace-scoped libraries with nested folders, configurable video upload ceiling (`MEDIA_LIBRARY_MAX_VIDEO_SIZE`), auto-generated platform variants, and Unsplash search. |
 | **Client portal** | Passwordless 30-day magic-link access so clients can approve or reject posts without creating an account. |
 | **Notifications** | In-app, email, and webhook delivery with per-user preferences for every event type. |
-| **Agent API & MCP AI Studio** | Multi-workspace REST API (`/api/v1/`, including `/api/v1/workspaces/` and `?workspace_id=` scoping) and full MCP `2025-03-26` server (`/api/v1/mcp` — **58 tools**, live **Resources & URI Templates**, **5 Workflow Prompts**) with single, selected, or dynamic all-workspace API keys (including 0-channel workspace-data keys), OAuth 2.1 PKCE, client config generator, interactive Explorer, and read-only Sandbox UI. See [`docs/mcp-and-tools-plan.md`](docs/mcp-and-tools-plan.md). |
+| **Agent API & MCP AI Studio** | Multi-workspace REST API (`/api/v1/`, including `/api/v1/workspaces/` and `?workspace_id=` scoping) and full MCP `2025-03-26` server (`/api/v1/mcp`, with **58 tools**, live **Resources & URI Templates**, **5 Workflow Prompts**) with single, selected, or dynamic all-workspace API keys (including 0-channel workspace-data keys), OAuth 2.1 PKCE, client config generator, interactive Explorer, and read-only Sandbox UI. See [`docs/mcp-and-tools-plan.md`](docs/mcp-and-tools-plan.md). |
 | **White-label & AGPL-3.0** | Centralized brand config (`config/brand.py`), refined Slate/Indigo/Emerald design system, per-workspace logos, and prominent AGPL-3.0 Section 13 source attribution. |
 
 ## Supported Platforms
@@ -80,16 +80,16 @@ Every feature ships out of the box with no per-seat, per-channel, or per-workspa
 | <img src="https://cdn.simpleicons.org/facebook" width="16" height="16"> Facebook | ✓ | ✓ | ✓ | ✓ |
 | <img src="https://cdn.simpleicons.org/instagram" width="16" height="16"> Instagram | ✓ | ✓ | ✓ | ✓ |
 | <img src="https://cdn.simpleicons.org/instagram" width="16" height="16"> Instagram (Direct) | ✓ | ✓ | ✓ | ✓ |
-| <img src="https://api.iconify.design/logos/linkedin-icon.svg" width="16" height="16"> LinkedIn (Personal) | ✓ | ✓ | — | ✓ |
-| <img src="https://api.iconify.design/logos/linkedin-icon.svg" width="16" height="16"> LinkedIn (Company) | ✓ | ✓ | — | ✓ |
-| <img src="https://cdn.simpleicons.org/tiktok" width="16" height="16"> TikTok | ✓ | — | — | ✓ |
-| <img src="https://cdn.simpleicons.org/youtube" width="16" height="16"> YouTube | ✓ | ✓ | — | ✓ |
-| <img src="https://cdn.simpleicons.org/pinterest" width="16" height="16"> Pinterest | ✓ | — | — | ✓ |
-| <img src="https://cdn.simpleicons.org/threads" width="16" height="16"> Threads | ✓ | ✓ | — | ✓ |
-| <img src="https://cdn.simpleicons.org/bluesky" width="16" height="16"> Bluesky | ✓ | ✓ | — | — |
-| <img src="https://api.iconify.design/logos/google-icon.svg" width="16" height="16"> Google Business Profile | ✓ | — | — | ✓ |
-| <img src="https://cdn.simpleicons.org/mastodon" width="16" height="16"> Mastodon | ✓ | ✓ | — | — |
-| <img src="https://cdn.simpleicons.org/devdotto/000000" width="16" height="16"> DEV.to | ✓ | — | — | — |
+| <img src="https://api.iconify.design/logos/linkedin-icon.svg" width="16" height="16"> LinkedIn (Personal) | ✓ | ✓ | - | ✓ |
+| <img src="https://api.iconify.design/logos/linkedin-icon.svg" width="16" height="16"> LinkedIn (Company) | ✓ | ✓ | - | ✓ |
+| <img src="https://cdn.simpleicons.org/tiktok" width="16" height="16"> TikTok | ✓ | - | - | ✓ |
+| <img src="https://cdn.simpleicons.org/youtube" width="16" height="16"> YouTube | ✓ | ✓ | - | ✓ |
+| <img src="https://cdn.simpleicons.org/pinterest" width="16" height="16"> Pinterest | ✓ | - | - | ✓ |
+| <img src="https://cdn.simpleicons.org/threads" width="16" height="16"> Threads | ✓ | ✓ | - | ✓ |
+| <img src="https://cdn.simpleicons.org/bluesky" width="16" height="16"> Bluesky | ✓ | ✓ | - | - |
+| <img src="https://api.iconify.design/logos/google-icon.svg" width="16" height="16"> Google Business Profile | ✓ | - | - | ✓ |
+| <img src="https://cdn.simpleicons.org/mastodon" width="16" height="16"> Mastodon | ✓ | ✓ | - | - |
+| <img src="https://cdn.simpleicons.org/devdotto/000000" width="16" height="16"> DEV.to | ✓ | - | - | - |
 
 ---
 
@@ -108,8 +108,8 @@ After deploying, set these environment variables in your platform's dashboard:
 | `ALLOWED_HOSTS` | Yes | Your app's domain, e.g. `your-app.herokuapp.com` |
 | `APP_URL` | Yes | Full public URL, e.g. `https://your-app.herokuapp.com` |
 | `STORAGE_BACKEND` | No | Set to `s3` for S3/R2 storage. Default: `local`. Heroku, Render, and Railway have ephemeral filesystems, so uploaded files are lost on redeploy without S3. |
-| `SERVE_MEDIA` | No | Only used with `STORAGE_BACKEND=local`. Default: `true`, so Django serves uploads at `/media/`. Those files are served **unauthenticated** — anyone with the path can fetch them. That is required in this mode: Instagram, Threads, Facebook, Pinterest, Google Business and dev.to fetch attachment URLs server-side when publishing, so `/media/` must be publicly reachable. Only the media library, avatars and workspace icons are exposed this way (`PUBLIC_MEDIA_PREFIXES` in `config/urls.py`); comment attachments go through a permission-checked view. Set to `false` only when a reverse proxy or CDN serves those prefixes on the same public path instead. |
-| `CADDY_MEDIA_ROOT` | No | docker-compose only. Where Caddy reads uploads from. Default: `/app/media`. Set to `/var/empty` when `STORAGE_BACKEND=s3` — the `media_data` volume survives the switch and Caddy cannot see `SERVE_MEDIA`, so it would otherwise keep serving whatever uploads were left behind. |
+| `SERVE_MEDIA` | No | Only used with `STORAGE_BACKEND=local`. Default: `true`, so Django serves uploads at `/media/`. Those files are served **unauthenticated**, so anyone with the path can fetch them. That is required in this mode: Instagram, Threads, Facebook, Pinterest, Google Business and dev.to fetch attachment URLs server-side when publishing, so `/media/` must be publicly reachable. Only the media library, avatars and workspace icons are exposed this way (`PUBLIC_MEDIA_PREFIXES` in `config/urls.py`); comment attachments go through a permission-checked view. Set to `false` only when a reverse proxy or CDN serves those prefixes on the same public path instead. |
+| `CADDY_MEDIA_ROOT` | No | docker-compose only. Where Caddy reads uploads from. Default: `/app/media`. Set to `/var/empty` when `STORAGE_BACKEND=s3`. The `media_data` volume survives the switch and Caddy cannot see `SERVE_MEDIA`, so it would otherwise keep serving whatever uploads were left behind. |
 | `S3_ENDPOINT_URL` | If using S3 | S3-compatible endpoint URL |
 | `S3_ACCESS_KEY_ID` | If using S3 | S3 access key |
 | `S3_SECRET_ACCESS_KEY` | If using S3 | S3 secret key |
@@ -133,7 +133,7 @@ cd punchypea
 cp .env.example .env
 ```
 
-Edit `.env` — set strong secrets (`SECRET_KEY`, `ENCRYPTION_KEY_SALT`) and point `DATABASE_URL` to the Docker service name:
+Edit `.env` to set strong secrets (`SECRET_KEY`, `ENCRYPTION_KEY_SALT`) and point `DATABASE_URL` to the Docker service name:
 
 ```
 DATABASE_URL=postgres://postgres:postgres@postgres:5432/brightbean
@@ -150,15 +150,15 @@ Database migrations run automatically via the `migrate` Compose service before
 the `app` and `worker` services start, so there is no separate migrate step.
 
 Tailwind compiles automatically via the `tailwind` Compose service. First build
-takes ~60–90 seconds (running `npm install` in a fresh container); subsequent
+takes ~60 to 90 seconds (running `npm install` in a fresh container); subsequent
 starts are instant. Watch progress with `docker compose logs -f tailwind`.
 
-Open http://localhost:8000 - you're running.
+Open http://localhost:8000 and you're running.
 
 
 ## Fully Local Development (without Docker)
 
-Run everything natively - no Docker, no PostgreSQL install. Uses SQLite for the database.
+Run everything natively with no Docker and no PostgreSQL install. Uses SQLite for the database.
 
 ### Prerequisites
 
@@ -183,7 +183,7 @@ Open `.env` and replace the `DATABASE_URL` line:
 DATABASE_URL=sqlite:///db.sqlite3
 ```
 
-That's it - no database server to install or manage.
+That's it: no database server to install or manage.
 
 **3. Set up Python**
 
@@ -215,18 +215,18 @@ python manage.py createsuperuser
 
 **7. Start the app (3 terminal tabs)**
 
-Tab 1 - Tailwind watcher:
+Tab 1 (Tailwind watcher):
 ```bash
 cd theme/static_src && npm run start
 ```
 
-Tab 2 - Django dev server:
+Tab 2 (Django dev server):
 ```bash
 source .venv/bin/activate
 python manage.py runserver
 ```
 
-Tab 3 - Background worker:
+Tab 3 (Background worker):
 ```bash
 source .venv/bin/activate
 python manage.py run_studio_worker
@@ -312,22 +312,22 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 | **Railway** | `railway.toml` | Dockerfile-based deployment provisioning web (Gunicorn, runs `migrate` on startup), worker (`python manage.py run_studio_worker`), and managed PostgreSQL. The web service's startup `migrate` fires the `post_migrate` hooks that register recurring tasks, so scheduling works out of the box. |
 | **Render** | `render.yaml` | Blueprint with web, worker, PostgreSQL. Must use paid tier. |
 
-All platforms with ephemeral filesystems require `STORAGE_BACKEND=s3` - see `.env.example` for S3 configuration.
+All platforms with ephemeral filesystems require `STORAGE_BACKEND=s3` (see `.env.example` for S3 configuration).
 
-**Memory sizing.** Importing the app costs roughly 100 MB before it serves a request, and a warmed Gunicorn worker settles near 200 MB - so the shipped command runs a single threaded worker (`--workers 1 --threads 4`), which fits a 512 MB dyno with room for media handling. Raise `--workers` only when you raise the memory to match; a rule of thumb is 250 MB per worker. Do **not** add `--max-requests`: gthread stops heartbeating at the start of the request that trips the counter, so the arbiter kills the worker mid-request once `--timeout` (30s) passes - which drops whichever upload happened to be that request, and uploads here can be up to 1 GB. The `worker` process needs the same headroom: it downloads videos to disk and streams them to the platform, and if it is killed mid-publish (Heroku's R15, an OOM kill, a deploy) the affected post is failed by the confirmation sweep rather than left in limbo.
+**Memory sizing.** Importing the app costs roughly 100 MB before it serves a request, and a warmed Gunicorn worker settles near 200 MB, so the shipped command runs a single threaded worker (`--workers 1 --threads 4`), which fits a 512 MB dyno with room for media handling. Raise `--workers` only when you raise the memory to match; a rule of thumb is 250 MB per worker. Do **not** add `--max-requests`: gthread stops heartbeating at the start of the request that trips the counter, so the arbiter kills the worker mid-request once `--timeout` (30s) passes, which drops whichever upload happened to be that request, and uploads here can be up to 1 GB. The `worker` process needs the same headroom: it downloads videos to disk and streams them to the platform, and if it is killed mid-publish (Heroku's R15, an OOM kill, a deploy) the affected post is failed by the confirmation sweep rather than left in limbo.
 
 **One worker, reserved publishing capacity.** `run_studio_worker` runs one process with two task execution threads: one for publishing and publish confirmation, and one for inbox sync, analytics, health checks, media, and maintenance. It claims jobs only when their thread is available and keeps the existing database locks, retries, and repeating schedules. Task logs include dispatch delay and execution duration. The default dispatcher poll interval is one second (`--sleep`). With the shipped publisher and web concurrency limits, peak database demand is 17 connections, below the 20-connection PostgreSQL limit.
 
 **Why Heroku uses `--duration 3600`.** Peak allocations can raise RSS permanently because CPython and glibc retain freed pages. Hourly recycling stops admitting general work first, while publishing continues until that job finishes; the publishing thread then drains and the process exits cleanly. SIGINT/SIGTERM stop admission on both threads and let in-flight work finish, subject to the platform's shutdown grace period. Unfinished jobs retain their locks for normal recovery. Don't go below ~1800s, where Heroku's crash cool-off starts to engage. Docker, Render, and Railway use the command without a duration, so they do not depend on a clean-exit restart policy. The legacy `python manage.py process_tasks` command remains available for rollback.
 
-**`MALLOC_ARENA_MAX`.** glibc gives each thread its own arena (up to 64 MB) capped at `8 x nproc`, and containers report the host's core count, so the cap is effectively unbounded. This app has real thread churn - the publisher builds a fresh pool every 15s and boto3's managed transfer adds ten threads per download - and those arenas are never returned to the OS. On Heroku this is already set to 2 by the repo's `.profile`, which applies to web, worker, the release phase and one-off `heroku run` dynos alike; it is written as a default rather than an override, so a config var still wins if you want to tune it. Deploy targets that build from the `Dockerfile` (Render, Railway, docker-compose) do not read `.profile` - set it in their own environment config if the host is memory-tight.
+**`MALLOC_ARENA_MAX`.** glibc gives each thread its own arena (up to 64 MB) capped at `8 x nproc`, and containers report the host's core count, so the cap is effectively unbounded. This app has real thread churn (the publisher builds a fresh pool every 15s and boto3's managed transfer adds ten threads per download), and those arenas are never returned to the OS. On Heroku this is already set to 2 by the repo's `.profile`, which applies to web, worker, the release phase and one-off `heroku run` dynos alike; it is written as a default rather than an override, so a config var still wins if you want to tune it. Deploy targets that build from the `Dockerfile` (Render, Railway, docker-compose) do not read `.profile`; set it in their own environment config if the host is memory-tight.
 
 See `architecture.md` for detailed per-platform instructions and cost breakdowns.
 
 ### Restricting Sign-up
 
-A self-hosted install has to be reachable from the internet — that is where
-the platforms deliver OAuth callbacks and webhooks — so by default anyone
+A self-hosted install has to be reachable from the internet (that is where
+the platforms deliver OAuth callbacks and webhooks), so by default anyone
 who finds the domain can create an account. `SIGNUP_MODE` controls that:
 
 | Value | Who may create an account |
@@ -340,7 +340,7 @@ who finds the domain can create an account. `SIGNUP_MODE` controls that:
 SIGNUP_MODE=invite
 ```
 
-Applies to both the email form and social logins — guarding only the form
+Applies to both the email form and social logins. Guarding only the form
 would leave the provider callback open, since `SOCIALACCOUNT_AUTO_SIGNUP`
 creates the account there without ever rendering the signup page.
 
@@ -356,9 +356,9 @@ What a visitor who may not sign up sees depends on `CUSTOM_SIGNUP_URL`:
 
 - **Empty:** a "Sign-up is closed" page, and the login page hides its
   "Sign up" link.
-- **Set** (e.g. `https://example.com/signup`): they are redirected there —
-  from `/accounts/signup/` and from the Google callback alike, before any
-  account is created — and the login page's "Sign up" link points there too.
+- **Set** (e.g. `https://example.com/signup`): they are redirected there
+  (from `/accounts/signup/` and from the Google callback alike, before any
+  account is created), and the login page's "Sign up" link points there too.
   In `invite` mode, visitors with a valid invitation still get the built-in
   signup. Studio refuses to start if the URL points back at its own
   `/accounts/signup/`, which would loop.
@@ -370,7 +370,7 @@ opens the link in one browser and signs up in another has no invitation
 there.
 
 An unrecognised value stops the app at startup rather than falling back to
-a default — a typo that silently leaves sign-up open is the failure worth
+a default: a typo that silently leaves sign-up open is the failure worth
 being loud about.
 
 ## Project Structure
@@ -422,7 +422,7 @@ punchypea/
 
 To connect social media accounts, you need API credentials from each platform's developer portal. You can set these via environment variables in `.env` (see `.env.example`) or, per organization, through the Django admin at `{APP_URL}/admin/` → **Credentials → Platform credentials** (superuser only). If a platform is configured in both places, the `.env` value takes precedence.
 
-**Admin UI access (superuser only):** The Django admin at `{APP_URL}/admin/` (for example `https://studio.example.com/admin/`) is restricted to superuser accounts — only a superuser can view or edit platform credentials there. If you don't already have one, create a superuser, then sign in and open **Credentials → Platform credentials**:
+**Admin UI access (superuser only):** The Django admin at `{APP_URL}/admin/` (for example `https://studio.example.com/admin/`) is restricted to superuser accounts, so only a superuser can view or edit platform credentials there. If you don't already have one, create a superuser, then sign in and open **Credentials → Platform credentials**:
 
 ```bash
 python manage.py createsuperuser
@@ -437,14 +437,14 @@ python manage.py createsuperuser
 
 For example, if your `APP_URL` is `https://studio.example.com`, the Facebook redirect URI would be `https://studio.example.com/social-accounts/callback/facebook/`.
 
-> **TikTok:** use the slug `social1` instead of `tiktok` — TikTok rejects redirect URIs containing their brand name. See the [TikTok](#tiktok) section.
+> **TikTok:** use the slug `social1` instead of `tiktok`, because TikTok rejects redirect URIs containing their brand name. See the [TikTok](#tiktok) section.
 
 ### Meta (Facebook, Instagram, Threads)
 
-Facebook and Instagram share the same Meta app credentials. Threads runs on the same Meta app but uses a **separate app identity** — its own App ID, App Secret, and redirect URI list (steps 6-7 below).
+Facebook and Instagram share the same Meta app credentials. Threads runs on the same Meta app but uses a **separate app identity** with its own App ID, App Secret, and redirect URI list (steps 6-7 below).
 
 1. Go to [Meta for Developers](https://developers.facebook.com/) and create a new app (type: **Business**)
-2. Under **App Settings → Basic**, copy your **App ID** and **App Secret** — the plain ones, for Facebook and Instagram. Once the Threads use case is added this page also lists a **Threads App ID** / **Threads App Secret**; those are a different app identity and belong in the Threads variables in step 7, not here.
+2. Under **App Settings → Basic**, copy your **App ID** and **App Secret** (the plain ones, for Facebook and Instagram). Once the Threads use case is added this page also lists a **Threads App ID** / **Threads App Secret**; those are a different app identity and belong in the Threads variables in step 7, not here.
 3. In the App Dashboard, go to **Use cases** and add the following four use cases. For each use case, click into it and go to **Permissions and features** to add the required optional permissions:
 
    **Use case: "Manage everything on your Page"** (Facebook)
@@ -467,19 +467,19 @@ Facebook and Instagram share the same Meta app credentials. Threads runs on the 
    {APP_URL}/social-accounts/callback/facebook/
    {APP_URL}/social-accounts/callback/instagram/
    ```
-   > **Threads is separate.** Its callback does **not** belong here — the Threads use case keeps its own redirect URI list. See step 7.
+   > **Threads is separate.** Its callback does **not** belong here; the Threads use case keeps its own redirect URI list. See step 7.
 5. **Webhooks (required for the inbox).** In the App Dashboard, go to **Webhooks** (also reachable via **Use cases → Manage everything on your Page → Webhooks**) and subscribe to the **Page** object:
    - **Callback URL:** `{APP_URL}/webhooks/facebook/`
    - **Verify token:** the value of `FACEBOOK_WEBHOOK_VERIFY_TOKEN` from your `.env` (any random string; generate one and set the env var before clicking *Verify and save*)
    - After verification, subscribe to the `feed`, `mention`, and `messages` fields. `feed` is what carries comments on your Page's posts.
 
-   > **This step is easy to miss and fails silently.** Connecting a Page subscribes it to your app automatically, so the account shows as healthy either way — but without the callback URL configured here, Meta never delivers anything. Comments then arrive only through the 5-minute polling fallback, and mentions not at all. Run `python manage.py diagnose_facebook --account-id <uuid>` to check.
+   > **This step is easy to miss and fails silently.** Connecting a Page subscribes it to your app automatically, so the account shows as healthy either way, but without the callback URL configured here, Meta never delivers anything. Comments then arrive only through the 5-minute polling fallback, and mentions not at all. Run `python manage.py diagnose_facebook --account-id <uuid>` to check.
 
    **If you connect Instagram through this Facebook app, also subscribe to the `Instagram` object** on the same Webhooks page:
-   - **Callback URL:** `{APP_URL}/webhooks/facebook/` (the same endpoint — it handles both platforms)
+   - **Callback URL:** `{APP_URL}/webhooks/facebook/` (the same endpoint handles both platforms)
    - Subscribe to the `comments`, `mentions`, and `messages` fields.
 
-   > `comments` and `mentions` belong to the **Instagram** object, not the Page — a Page accepts only its own fields (`feed`, `mention`, `messages`, …). Studio subscribes the Instagram *account* automatically on connect, but the object-level configuration here can only be done in the dashboard. Without it, Instagram comments arrive only via the 5-minute poll and mentions not at all.
+   > `comments` and `mentions` belong to the **Instagram** object, not the Page. A Page accepts only its own fields (`feed`, `mention`, `messages`, …). Studio subscribes the Instagram *account* automatically on connect, but the object-level configuration here can only be done in the dashboard. Without it, Instagram comments arrive only via the 5-minute poll and mentions not at all.
 6. Set the environment variables:
    ```
    PLATFORM_FACEBOOK_APP_ID=your-app-id
@@ -499,7 +499,7 @@ Facebook and Instagram share the same Meta app credentials. Threads runs on the 
    ```
    {APP_URL}/social-accounts/callback/threads/
    ```
-   Then copy the **Threads App ID** and **Threads App Secret** (also listed under **App settings → Basic**, alongside — and different from — your Facebook App ID) and set:
+   Then copy the **Threads App ID** and **Threads App Secret** (also listed under **App settings → Basic**, alongside and different from your Facebook App ID) and set:
    ```
    PLATFORM_THREADS_APP_ID=your-threads-app-id
    PLATFORM_THREADS_APP_SECRET=your-threads-app-secret
@@ -567,7 +567,7 @@ included.
 
 ### Instagram (Direct, via Instagram Login)
 
-The Instagram (Direct) connector uses the **Instagram API with Instagram Login** - a separate OAuth flow from the Facebook Login-based Instagram connector above. It works with **Professional** Instagram accounts (Business or Creator) **without** requiring a linked Facebook Page.
+The Instagram (Direct) connector uses the **Instagram API with Instagram Login**, a separate OAuth flow from the Facebook Login-based Instagram connector above. It works with **Professional** Instagram accounts (Business or Creator) **without** requiring a linked Facebook Page.
 
 > **Account-type requirement:** Personal Instagram accounts have no API access since the Instagram Basic Display API was retired on 2024-12-04. Users must convert their account to Professional first (free, in IG Settings → *Account type and tools* → *Switch to professional account*).
 
@@ -591,9 +591,9 @@ The Instagram (Direct) connector uses the **Instagram API with Instagram Login**
 
 ### LinkedIn
 
-PunchyPea supports two LinkedIn paths. Pick whichever your LinkedIn dev app can obtain - or both, on separate apps.
+PunchyPea supports two LinkedIn paths. Pick whichever your LinkedIn dev app can obtain, or both on separate apps.
 
-**Path A - Personal-only (any individual developer can do this):**
+**Path A: Personal-only (any individual developer can do this):**
 
 1. Go to the [LinkedIn Developer Portal](https://developer.linkedin.com/) and create a new app (no Company Page verification required).
 2. Under **Products**, request access to (both auto-approved):
@@ -610,14 +610,14 @@ PunchyPea supports two LinkedIn paths. Pick whichever your LinkedIn dev app can 
    PLATFORM_LINKEDIN_PERSONAL_CLIENT_SECRET=your-client-secret
    ```
 
-> **Limitations of Path A:** access tokens last ~60 days and LinkedIn does not issue refresh tokens for these scopes - users must manually reconnect every ~60 days. Inbox / comment-reading is not available for personal accounts on this path.
+> **Limitations of Path A:** access tokens last ~60 days and LinkedIn does not issue refresh tokens for these scopes, so users must manually reconnect every ~60 days. Inbox / comment-reading is not available for personal accounts on this path.
 
-**Path B - Company Pages (also enables full Personal features):**
+**Path B: Company Pages (also enables full Personal features):**
 
 1. Go to the [LinkedIn Developer Portal](https://developer.linkedin.com/) and create a new app.
 2. Verify the app's association with a LinkedIn Company Page.
 3. Under **Products**, request access to:
-   - **Community Management API** *(restricted - requires LinkedIn review)*
+   - **Community Management API** *(restricted; requires LinkedIn review)*
 4. Under **Auth**, add **both** redirect URIs:
    ```
    {APP_URL}/social-accounts/callback/linkedin_personal/
@@ -632,17 +632,17 @@ PunchyPea supports two LinkedIn paths. Pick whichever your LinkedIn dev app can 
    PLATFORM_LINKEDIN_COMPANY_CLIENT_SECRET=your-client-secret
    ```
 
-If you set only the Path B (Company) credentials, PunchyPea automatically reuses them for personal connections too - refresh tokens (365-day) and inbox both work. You only need Path A vars if you have a separate Personal-only app.
+If you set only the Path B (Company) credentials, PunchyPea automatically reuses them for personal connections too, so refresh tokens (365-day) and inbox both work. You only need Path A vars if you have a separate Personal-only app.
 
 > **Note:** "Sign In with LinkedIn using OpenID Connect" / "Share on LinkedIn" and "Community Management API" are **mutually exclusive** on a single LinkedIn app. You need separate apps for Path A and Path B.
 
-> **Backwards compatibility:** the legacy `PLATFORM_LINKEDIN_CLIENT_ID` / `PLATFORM_LINKEDIN_CLIENT_SECRET` env vars are still honored as a fallback for both `linkedin_personal` and `linkedin_company` - existing self-hosters keep working without changes. The legacy credentials are assumed to be CM-approved; if your legacy app is OIDC-only, migrate it to `PLATFORM_LINKEDIN_PERSONAL_*`.
+> **Backwards compatibility:** the legacy `PLATFORM_LINKEDIN_CLIENT_ID` / `PLATFORM_LINKEDIN_CLIENT_SECRET` env vars are still honored as a fallback for both `linkedin_personal` and `linkedin_company`, so existing self-hosters keep working without changes. The legacy credentials are assumed to be CM-approved; if your legacy app is OIDC-only, migrate it to `PLATFORM_LINKEDIN_PERSONAL_*`.
 
 ### TikTok
 
 1. Go to the [TikTok Developer Portal](https://developers.tiktok.com/) and create a new app
 2. Add the products **Login Kit** and **Content Posting API**
-3. Configure the redirect URI — use `social1`, not `tiktok` (TikTok rejects URIs containing their brand name):
+3. Configure the redirect URI using `social1`, not `tiktok` (TikTok rejects URIs containing their brand name):
    ```
    {APP_URL}/social-accounts/callback/social1/
    ```
@@ -757,11 +757,11 @@ python manage.py backfill_inbox --days 7
 ```
 
 Options:
-- `--days N` - Number of days to backfill (default: 7)
-- `--platform NAME` - Only backfill a specific platform (e.g., `facebook`, `youtube`, `linkedin`, `tiktok`)
-- `--account-id UUID` - Only backfill a specific account
+- `--days N`: Number of days to backfill (default: 7)
+- `--platform NAME`: Only backfill a specific platform (e.g., `facebook`, `youtube`, `linkedin`, `tiktok`)
+- `--account-id UUID`: Only backfill a specific account
 
-For Facebook this recovers comments on the Page's posts from the last 30 days — useful after fixing a webhook that was never delivering, since comments missed while it was broken are otherwise invisible:
+For Facebook this recovers comments on the Page's posts from the last 30 days, which helps after fixing a webhook that was never delivering, since comments missed while it was broken are otherwise invisible:
 
 ```bash
 python manage.py backfill_inbox --platform facebook --days 30
@@ -769,7 +769,7 @@ python manage.py backfill_inbox --platform facebook --days 30
 
 ## Inbox: Diagnosing a Facebook Page That Receives Nothing
 
-When a Page's comments never reach the inbox, or a post's first comment never appears, the cause is usually a permission that was not granted or a webhook that was never configured — neither of which is visible from inside the app. Ask Meta directly:
+When a Page's comments never reach the inbox, or a post's first comment never appears, the cause is usually a permission that was not granted or a webhook that was never configured. Neither is visible from inside the app, so ask Meta directly:
 
 ```bash
 python manage.py diagnose_facebook --account-id <uuid>
@@ -813,31 +813,31 @@ Don't poll faster than the data changes. Studio syncs the inbox every 5 minutes 
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| `GET` | `/workspaces/` | List accessible workspaces, roles, permissions, and account counts | — |
-| `GET` | `/me` | Inspect caller scope (single, selected, or all workspaces) and live permissions | — |
-| `GET` | `/accounts` | List connected social accounts across scoped workspaces | — |
+| `GET` | `/workspaces/` | List accessible workspaces, roles, permissions, and account counts | None |
+| `GET` | `/me` | Inspect caller scope (single, selected, or all workspaces) and live permissions | None |
+| `GET` | `/accounts` | List connected social accounts across scoped workspaces | None |
 | `POST` | `/posts` | Create a draft or scheduled post | `create_posts` (+ `publish_directly` to schedule) |
-| `GET` | `/posts/{post_id}` | Read a single post | — |
+| `GET` | `/posts/{post_id}` | Read a single post | None |
 | `PATCH` | `/posts/{post_id}` | Update draft fields | `create_posts` |
 | `POST` | `/posts/{post_id}/schedule` | Schedule a draft | `create_posts` + `publish_directly` |
 | `POST` | `/posts/{post_id}/cancel` | Revert a scheduled post to draft | `create_posts` |
 | `GET` | `/analytics/accounts/{account_id}` | Channel analytics summary (7/30/90-day window) | `view_analytics` |
 | `GET` | `/analytics/posts/{post_id}` | Post analytics with per-platform metrics | `view_analytics` |
 | `POST` | `/media` | Upload a media file (multipart) | `upload_media` |
-| `GET` | `/media/{media_id}` | Retrieve a media asset | — |
-| `GET` | `/media` | List media assets (filter, paginate) | — |
+| `GET` | `/media/{media_id}` | Retrieve a media asset | None |
+| `GET` | `/media` | List media assets (filter, paginate) | None |
 | `GET` | `/inbox` | List inbox messages (filter by status/type/account, paginate) | `use_inbox` |
 | `GET` | `/inbox/{message_id}` | Read one inbox message with its reply thread | `use_inbox` |
 | `POST` | `/inbox/{message_id}/replies` | Draft a reply (set `send: true` to deliver it now) | `use_inbox` (+ `reply_from_inbox` to send) |
 | `PATCH` | `/inbox/replies/{reply_id}` | Edit a draft reply | `use_inbox` |
 | `POST` | `/inbox/replies/{reply_id}/send` | Deliver a draft reply to the platform | `reply_from_inbox` |
 | `DELETE` | `/inbox/replies/{reply_id}` | Discard a draft reply | `use_inbox` |
-| `GET` | `/ideas/groups/` | List Ideas board columns and card counts | — |
-| `GET` | `/ideas/` | List ideas (optional `group` or `tag` filter) | — |
-| `GET` | `/ideas/{idea_id}` | Retrieve one idea | — |
+| `GET` | `/ideas/groups/` | List Ideas board columns and card counts | None |
+| `GET` | `/ideas/` | List ideas (optional `group` or `tag` filter) | None |
+| `GET` | `/ideas/{idea_id}` | Retrieve one idea | None |
 | `POST` | `/ideas/` | Create an idea (enforces optional `IDEA_GATE_*` rules) | `create_posts` |
 | `PATCH` | `/ideas/{idea_id}` | Update an idea or move columns | `create_posts` |
-| `POST` | `/mcp` | JSON-RPC 2.0 endpoint for MCP clients | — |
+| `POST` | `/mcp` | JSON-RPC 2.0 endpoint for MCP clients | None |
 
 Post creation, media uploads, and inbox reply creation accept `idempotency_key` (or `Idempotency-Key` header) for safe retries.
 
@@ -848,7 +848,7 @@ For inbox reply creation, reuse the same key and request to replay the original 
 The MCP server lives at `POST {APP_URL}/api/v1/mcp` and speaks JSON-RPC 2.0 over Streamable HTTP (`initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`).
 
 - **Multi-workspace & zero-channel support:** Credentials support `single_workspace`, `selected_workspaces`, and dynamic `all_workspaces` scoping, plus explicit `workspace_only` access for automating Visual Canvas, Ideas, Media, and Calendar on workspaces with `0` connected social accounts. All tools and resources intersect live `WorkspaceMembership.effective_permissions` at runtime.
-- **58 curated tools with MCP `annotations`:**
+- **58 tools with MCP `annotations`:**
   - **Workspaces (4):** `list_workspaces`, `get_workspace_overview`, `get_cross_workspace_agenda`, `search_workspace_content`
   - **Visual Canvas & Shot Inspiration (15):** `list_board_templates`, `list_boards`, `get_board`, `create_board`, `update_board`, `delete_board`, `create_board_item`, `update_board_item`, `delete_board_item`, `create_board_edge`, `delete_board_edge`, `board_to_idea`, `search_shot_inspiration`, `clip_shot_to_board`, `promote_board_to_post`
   - **Ideas & Draft Editing (9):** `list_idea_groups`, `list_ideas`, `get_idea`, `create_idea`, `update_idea`, `delete_idea`, `idea_to_board`, `convert_idea_to_post`, `update_draft`
@@ -862,7 +862,7 @@ See [`docs/mcp-and-tools-plan.md`](docs/mcp-and-tools-plan.md) for the full arch
 
 ### Connecting an MCP client
 
-The server is at `{APP_URL}/api/v1/mcp` and supports two authentication modes — pick whichever your client uses:
+The server is at `{APP_URL}/api/v1/mcp` and supports two authentication modes. Pick whichever your client uses:
 
 **Claude Desktop & OAuth 2.1 connectors.** Open **Settings → Connectors → Add custom connector**, enter `{APP_URL}/api/v1/mcp`, and sign in with PKCE + Dynamic Client Registration (**no API key required**). The connection dynamically resolves every workspace you belong to, governed by your live workspace roles.
 
@@ -913,13 +913,13 @@ Make sure the Tailwind watcher is running: `cd theme/static_src && npm run start
 The redirect URI registered on the platform must exactly match `{APP_URL}/social-accounts/callback/{platform}/`. Check that `APP_URL` in `.env` matches the URL you're accessing (including `http` vs `https` and port number).
 
 **Threads: "No app ID was provided in the request" (error `4476002`)**
-Threads uses its own App ID, not the Facebook one. Set `PLATFORM_THREADS_APP_ID` / `PLATFORM_THREADS_APP_SECRET` from **Use cases → Access the Threads API → Settings**, and register `{APP_URL}/social-accounts/callback/threads/` in that same panel — the Facebook Login redirect URI list does not cover Threads. See the [Meta](#meta-facebook-instagram-threads) section.
+Threads uses its own App ID, not the Facebook one. Set `PLATFORM_THREADS_APP_ID` / `PLATFORM_THREADS_APP_SECRET` from **Use cases → Access the Threads API → Settings**, and register `{APP_URL}/social-accounts/callback/threads/` in that same panel; the Facebook Login redirect URI list does not cover Threads. See the [Meta](#meta-facebook-instagram-threads) section.
 
 **Background tasks not running (posts not publishing)**
 Make sure the worker is running: `python manage.py run_studio_worker`. In Docker: check `docker compose logs worker`.
 
 **A post is stuck on "Publishing"**
-It shouldn't stay there. `confirm_pending_publishes` runs every 60s and settles anything in that status: asynchronous publishes (TikTok accepts the upload, then transcodes) are confirmed against the platform and marked published or failed with the platform's own reason, and a post whose worker died mid-publish is failed after `PUBLISHER_STALE_PUBLISHING_TIMEOUT` so it becomes editable and retryable again. It is never re-published automatically - we can't tell "the platform never saw it" from "the platform took it and we crashed before recording that", and a duplicate video on a live account can't be undone. A third case is kept distinct on purpose: when the platform accepted the upload but we can't reach it to ask what happened, the sweep keeps reconciling for `PUBLISHER_UNCONFIRMED_TIMEOUT` (6h by default) and, if it never learns the answer, fails the post with copy that tells the user to **check the account before republishing** rather than to try again - the post may already be live. If posts sit on "Publishing" for longer than that, the worker isn't running (see above) or is being killed repeatedly - check its memory.
+It shouldn't stay there. `confirm_pending_publishes` runs every 60s and settles anything in that status: asynchronous publishes (TikTok accepts the upload, then transcodes) are confirmed against the platform and marked published or failed with the platform's own reason, and a post whose worker died mid-publish is failed after `PUBLISHER_STALE_PUBLISHING_TIMEOUT` so it becomes editable and retryable again. It is never re-published automatically because we can't tell "the platform never saw it" from "the platform took it and we crashed before recording that", and a duplicate video on a live account can't be undone. A third case is kept distinct on purpose: when the platform accepted the upload but we can't reach it to ask what happened, the sweep keeps reconciling for `PUBLISHER_UNCONFIRMED_TIMEOUT` (6h by default) and, if it never learns the answer, fails the post with copy that tells the user to **check the account before republishing** rather than to try again, since the post may already be live. If posts sit on "Publishing" for longer than that, the worker isn't running (see above) or is being killed repeatedly, so check its memory.
 
 **Uploaded images 404 in production (and Instagram/Facebook/Pinterest posts fail)**
 With `STORAGE_BACKEND=local`, `/media/` must be publicly reachable. Check that `SERVE_MEDIA` is not set to `false` unless your reverse proxy serves `MEDIA_ROOT` at that same path, and that `MEDIA_ROOT` is on a persistent volume. Those platforms fetch attachment URLs server-side, so a 404 there fails the publish, not just the thumbnail.
@@ -934,4 +934,4 @@ To report a security vulnerability, see [SECURITY.md](SECURITY.md). Do not open 
 
 ## License
 
-Community fork of BrightBean Studio, licensed under [GNU AGPL-3.0](LICENSE) — see `LICENSE` for details.
+Community fork of BrightBean Studio, licensed under [GNU AGPL-3.0](LICENSE) (see `LICENSE` for details).

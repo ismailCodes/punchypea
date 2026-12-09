@@ -11,16 +11,16 @@ PunchyPea integrates straight into official first-party platform APIs (`provider
 | `facebook` | Facebook Pages | ✓ | ✓ | ✓ | ✓ |
 | `instagram` | Instagram (via Facebook Login) | ✓ | ✓ | ✓ | ✓ |
 | `instagram_login` | Instagram Direct (via Instagram Login) | ✓ | ✓ | ✓ | ✓ |
-| `linkedin_personal` | LinkedIn Personal | ✓ | ✓ *(Path B)* | — | ✓ |
-| `linkedin_company` | LinkedIn Company Pages | ✓ | ✓ | — | ✓ |
-| `tiktok` | TikTok | ✓ | — | — | ✓ |
-| `youtube` | YouTube (Videos & Shorts) | ✓ | ✓ | — | ✓ *(Native reports)* |
-| `pinterest` | Pinterest (with Board picker) | ✓ | — | — | ✓ |
-| `threads` | Threads | ✓ | ✓ | — | ✓ |
-| `bluesky` | Bluesky | ✓ | ✓ | — | — |
-| `google_business` | Google Business Profile | ✓ | — | — | ✓ |
-| `mastodon` | Mastodon | ✓ | ✓ | — | — |
-| `devto` | DEV.to (Markdown articles) | ✓ | — | — | — |
+| `linkedin_personal` | LinkedIn Personal | ✓ | ✓ *(Path B)* | - | ✓ |
+| `linkedin_company` | LinkedIn Company Pages | ✓ | ✓ | - | ✓ |
+| `tiktok` | TikTok | ✓ | - | - | ✓ |
+| `youtube` | YouTube (Videos & Shorts) | ✓ | ✓ | - | ✓ *(Native reports)* |
+| `pinterest` | Pinterest (with Board picker) | ✓ | - | - | ✓ |
+| `threads` | Threads | ✓ | ✓ | - | ✓ |
+| `bluesky` | Bluesky | ✓ | ✓ | - | - |
+| `google_business` | Google Business Profile | ✓ | - | - | ✓ |
+| `mastodon` | Mastodon | ✓ | ✓ | - | - |
+| `devto` | DEV.to (Markdown articles) | ✓ | - | - | - |
 
 ## Post Composer (`/workspace/<id>/compose/`)
 
