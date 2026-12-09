@@ -18,8 +18,32 @@
     {% if account.platform == "youtube" %}{% include "partials/_youtube_attribution.html" with youtube_account=account youtube_video_id=post.platform_post_id %}{% endif %}
     <div style="position: relative; margin-bottom: 16px;">
         {% if media_preview.kind == 'video' %}
-        <video src="{{ media_preview.url }}" controls muted preload="metadata"
-               style="width: 100%; height: 260px; border-radius: 12px; object-fit: cover; background: var(--surface-2);"></video>
+        <div x-data="ppVideoQualityPlayer({
+               previewUrl: '{{ media_preview.preview_url|default:media_preview.url|escapejs }}',
+               originalUrl: '{{ media_preview.original_url|default:media_preview.url|escapejs }}',
+               hasPreview: {{ media_preview.has_preview|yesno:'true,false' }},
+               previewSize: '{{ media_preview.preview_size_display|default:""|escapejs }}',
+               originalSize: '{{ media_preview.original_size_display|default:""|escapejs }}'
+             })"
+             x-init="initPlayer()"
+             class="rounded-xl overflow-hidden border border-stone-200 bg-white">
+            <video x-ref="video"
+                   src="{{ media_preview.preview_url|default:media_preview.url }}"
+                   :src="currentSrc"
+                   controls muted playsinline preload="metadata"
+                   style="width: 100%; height: 260px; object-fit: cover; background: var(--surface-2); display: block;"></video>
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-top: 1px solid var(--border); font-size: 11px;">
+                <span style="color: var(--text-secondary);" x-text="statusLabel"></span>
+                <div style="display: inline-flex; gap: 2px; padding: 2px; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface-1);">
+                    <button type="button" @click="setQuality('720p')" data-quality-btn="720p"
+                            :style="quality === '720p' ? 'background:#1C1917;color:#fff;' : 'color:#57534E;'"
+                            style="padding: 2px 8px; border-radius: 9999px; font-weight: 600; cursor: pointer;">720p</button>
+                    <button type="button" @click="setQuality('original')" data-quality-btn="original"
+                            :style="quality === 'original' ? 'background:#1C1917;color:#fff;' : 'color:#57534E;'"
+                            style="padding: 2px 8px; border-radius: 9999px; font-weight: 600; cursor: pointer;">Original</button>
+                </div>
+            </div>
+        </div>
         {% elif media_preview %}
         <img src="{{ media_preview.url }}" alt=""
              style="width: 100%; height: 260px; border-radius: 12px; object-fit: cover; background: var(--surface-2);">

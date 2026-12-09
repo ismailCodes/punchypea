@@ -70,6 +70,16 @@ class MediaFolder(models.Model):
         return d
 
 
+def _format_file_size(size: int | float) -> str:
+    """Return a human-readable byte size string."""
+    val = float(size or 0)
+    for unit in ("B", "KB", "MB", "GB"):
+        if val < 1024:
+            return f"{val:.1f} {unit}"
+        val /= 1024
+    return f"{val:.1f} TB"
+
+
 class MediaAsset(models.Model):
     """A media file (image, video, GIF) uploaded to a workspace's media library.
 
@@ -192,17 +202,70 @@ class MediaAsset(models.Model):
         return self.media_type == self.MediaType.VIDEO
 
     @property
-    def preview_name(self):
-        """Storage name of the low-bitrate review copy (``manage.py make_previews``)."""
+    def preview_name(self) -> str:
+        """Storage name of the 720p compressed preview copy."""
         return f"media_library/previews/{self.id}.mp4"
 
     @property
-    def preview_url(self):
-        """Return the review copy URL when it exists, otherwise the original upload URL."""
-        storage = self.file.storage
-        if storage.exists(self.preview_name):
-            return storage.url(self.preview_name)
+    def original_url(self) -> str:
+        """Return the original uploaded file URL, or empty string if unset."""
+        return self.file.url if self.file else ""
+
+    @property
+    def has_preview(self) -> bool:
+        """Whether a generated 720p preview copy exists in storage."""
+        if not self.is_video or not self.file:
+            return False
+        try:
+            return bool(self.file.storage.exists(self.preview_name))
+        except Exception:
+            return False
+
+    @property
+    def preview_url(self) -> str:
+        """Return the 720p preview copy URL when it exists, otherwise the original upload URL."""
+        if not self.file:
+            return ""
+        if self.has_preview:
+            return self.file.storage.url(self.preview_name)
         return self.file.url
+
+    @property
+    def preview_size(self) -> int:
+        """Byte size of the 720p preview copy when present, else 0."""
+        if not self.has_preview:
+            return 0
+        try:
+            return int(self.file.storage.size(self.preview_name) or 0)
+        except Exception:
+            return 0
+
+    @property
+    def preview_size_display(self) -> str:
+        """Human-readable file size of the 720p preview copy, or empty string if absent."""
+        size = self.preview_size
+        return _format_file_size(size) if size else ""
+
+    def video_preview_info(self) -> dict[str, object]:
+        """Return preview and original video URLs and metadata with a single storage check."""
+        orig_url = self.original_url
+        has_prev = self.has_preview
+        prev_url = self.file.storage.url(self.preview_name) if has_prev else orig_url
+        prev_size = 0
+        if has_prev:
+            try:
+                prev_size = int(self.file.storage.size(self.preview_name) or 0)
+            except Exception:
+                prev_size = 0
+        return {
+            "has_preview": has_prev,
+            "preview_url": prev_url,
+            "original_url": orig_url,
+            "preview_size": prev_size,
+            "preview_size_display": _format_file_size(prev_size) if prev_size else "",
+            "original_size_display": self.file_size_display,
+            "mime_type": self.mime_type or "video/mp4",
+        }
 
     @property
     def is_shared(self):
@@ -223,12 +286,7 @@ class MediaAsset(models.Model):
     @property
     def file_size_display(self):
         """Human-readable file size."""
-        size = self.file_size
-        for unit in ("B", "KB", "MB", "GB"):
-            if size < 1024:
-                return f"{size:.1f} {unit}"
-            size /= 1024
-        return f"{size:.1f} TB"
+        return _format_file_size(self.file_size)
 
     # Aliases for template compatibility
     @property

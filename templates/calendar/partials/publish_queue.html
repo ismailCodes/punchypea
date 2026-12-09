@@ -61,7 +61,7 @@ Shows all scheduled platform posts grouped by date. Loaded via HTMX into #tab-co
                                 {% elif att.media_asset.media_type == 'image' or att.media_asset.media_type == 'gif' %}
                                     <img src="{{ att.media_asset.file.url }}" alt="" class="w-full h-full object-cover">
                                 {% else %}
-                                    <video src="{{ att.media_asset.file.url }}#t=0.5" class="w-full h-full object-cover" muted preload="metadata"></video>
+                                    <video src="{{ att.media_asset.preview_url }}#t=0.5" class="w-full h-full object-cover" muted preload="metadata"></video>
                                 {% endif %}
                                 {% if att.media_asset.media_type == 'video' %}
                                 <div class="absolute inset-0 flex items-center justify-center">

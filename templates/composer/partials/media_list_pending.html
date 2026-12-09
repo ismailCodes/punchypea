@@ -6,12 +6,26 @@ Context: pending_assets, workspace.
 {% for asset in pending_assets %}
 <div class="media-thumb">
     {% if asset.is_video %}
-    <video src="{{ asset.file.url }}#t=0.5" data-asset-id="{{ asset.id }}" class="w-full h-full object-cover" muted preload="metadata"></video>
+    {% with info=asset.video_preview_info %}
+    {% url 'media_library:asset_preview_proxy' workspace_id=workspace.id asset_id=asset.id as proxy_endpoint_url %}
+    <video src="{{ info.preview_url }}#t=0.5"
+           data-asset-id="{{ asset.id }}"
+           data-preview-url="{{ info.preview_url }}"
+           data-original-url="{{ info.original_url }}"
+           data-has-preview="{{ info.has_preview|yesno:'true,false' }}"
+           data-proxy-endpoint="{{ proxy_endpoint_url }}"
+           data-preview-size="{{ info.preview_size_display }}"
+           data-original-size="{{ info.original_size_display }}"
+           data-filename="{{ asset.filename }}"
+           class="w-full h-full object-cover cursor-pointer"
+           muted preload="metadata"
+           @click="$dispatch('open-composer-video-preview', { previewUrl: $el.dataset.previewUrl, originalUrl: $el.dataset.originalUrl, hasPreview: $el.dataset.hasPreview === 'true', proxyEndpoint: $el.dataset.proxyEndpoint, previewSize: $el.dataset.previewSize, originalSize: $el.dataset.originalSize, filename: $el.dataset.filename })"></video>
     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
         <div class="w-5 h-5 rounded-full bg-black/50 flex items-center justify-center">
             <svg class="w-2.5 h-2.5 text-white ml-px" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
         </div>
     </div>
+    {% endwith %}
     {% elif asset.file %}
     <img src="{{ asset.file.url }}" alt="{{ asset.filename }}">
     {% else %}

@@ -108,6 +108,17 @@ class MediaStreamTests(TestCase):
         response = self.client.get(self._url(self.asset.id))
         self.assertEqual(response.status_code, 302)
 
+    def test_streams_720p_preview_by_default_and_original_on_request(self):
+        self.asset.file.storage.save(self.asset.preview_name, ContentFile(b"720p-proxy"))
+
+        default_resp = self.client.get(self._url(self.asset.id))
+        self.assertEqual(default_resp.status_code, 200)
+        self.assertEqual(b"".join(default_resp.streaming_content), b"720p-proxy")
+
+        orig_resp = self.client.get(self._url(self.asset.id), {"quality": "original"})
+        self.assertEqual(orig_resp.status_code, 200)
+        self.assertEqual(b"".join(orig_resp.streaming_content), b"video-bytes")
+
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA_ROOT)
 class MediaFilmstripTests(TestCase):

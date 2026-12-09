@@ -13,6 +13,7 @@ from .services import (
     extract_image_metadata,
     extract_video_metadata,
     generate_image_thumbnail,
+    generate_video_preview,
     generate_video_thumbnail,
     trim_video,
 )
@@ -87,10 +88,42 @@ def _process_video(asset):
         thumbnail = generate_video_thumbnail(tmp_path)
         if thumbnail:
             asset.thumbnail.save(f"thumb_{asset.id}.jpg", thumbnail, save=False)
+
+        generate_video_preview(asset, source_path=tmp_path)
     finally:
         import os
 
         os.unlink(tmp_path)
+
+
+@background(schedule=0)
+def generate_video_preview_task(asset_id, force=False):
+    """Generate a 720p compressed preview proxy for an existing video asset."""
+    try:
+        asset = MediaAsset.objects.get(pk=asset_id)
+    except MediaAsset.DoesNotExist:
+        logger.warning("MediaAsset %s not found for 720p preview generation", asset_id)
+        return
+    generate_video_preview(asset, force=bool(force))
+
+
+def queue_video_preview_generation(asset_id: str) -> bool:
+    """Enqueue ``generate_video_preview_task`` if no preview/processing task is already queued."""
+    from background_task.models import Task
+
+    asset_key = str(asset_id)
+    already_queued = Task.objects.filter(
+        failed_at__isnull=True,
+        task_name__in=[
+            "apps.media_library.tasks.process_media_asset",
+            "apps.media_library.tasks.generate_video_preview_task",
+        ],
+        task_params__contains=asset_key,
+    ).exists()
+    if already_queued:
+        return False
+    generate_video_preview_task(asset_key)
+    return True
 
 
 @background(schedule=0)

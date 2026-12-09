@@ -71,6 +71,76 @@ MAX_CSV_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB cap on CSV planner imports
 _QUEUE_FULL_MSG = "No open posting slot within the scheduling horizon — add posting slots or free one up."
 
 
+def _serialize_composer_media_item(asset, workspace_id) -> dict:
+    """Serialize a MediaAsset for composer preview cards (720p default + original URL)."""
+    if asset.is_video:
+        info = asset.video_preview_info()
+        return {
+            "id": str(asset.id),
+            "url": info["preview_url"],
+            "preview_url": info["preview_url"],
+            "original_url": info["original_url"],
+            "has_preview": info["has_preview"],
+            "preview_size_display": info["preview_size_display"],
+            "original_size_display": info["original_size_display"],
+            "proxy_endpoint": reverse(
+                "media_library:asset_preview_proxy",
+                kwargs={"workspace_id": workspace_id, "asset_id": asset.id},
+            ),
+            "is_video": True,
+            "filename": asset.filename,
+        }
+    url = asset.file.url if asset.file else ""
+    return {
+        "id": str(asset.id),
+        "url": url,
+        "preview_url": url,
+        "original_url": url,
+        "has_preview": False,
+        "preview_size_display": "",
+        "original_size_display": asset.file_size_display,
+        "proxy_endpoint": "",
+        "is_video": False,
+        "filename": asset.filename,
+    }
+
+
+def _build_idea_asset_entry(asset, workspace_id, position: int) -> dict:
+    """Serialize a MediaAsset for Idea Kanban cards and Create/Edit modals."""
+    if asset.is_video:
+        info = asset.video_preview_info()
+        return {
+            "asset_id": str(asset.id),
+            "url": info["preview_url"],
+            "preview_url": info["preview_url"],
+            "original_url": info["original_url"],
+            "has_preview": info["has_preview"],
+            "preview_size_display": info["preview_size_display"],
+            "original_size_display": info["original_size_display"],
+            "proxy_endpoint": reverse(
+                "media_library:asset_preview_proxy",
+                kwargs={"workspace_id": workspace_id, "asset_id": asset.id},
+            ),
+            "filename": asset.filename,
+            "media_type": asset.media_type,
+            "position": position,
+        }
+    url = asset.file.url if asset.file else ""
+    return {
+        "asset_id": str(asset.id),
+        "url": url,
+        "preview_url": url,
+        "original_url": url,
+        "has_preview": False,
+        "preview_size_display": "",
+        "original_size_display": asset.file_size_display,
+        "proxy_endpoint": "",
+        "filename": asset.filename,
+        "media_type": asset.media_type,
+        "position": position,
+    }
+
+
 def _get_workspace(request, workspace_id):
     """Resolve workspace and enforce membership check."""
     workspace = get_object_or_404(Workspace, id=workspace_id)
@@ -782,23 +852,10 @@ def compose(request, workspace_id, post_id=None):
     # Build media_items for the initial preview render
     media_items = []
     for att in media_attachments:
-        asset = att.media_asset
-        media_items.append(
-            {
-                "url": asset.file.url if asset.file else "",
-                "is_video": asset.is_video,
-                "filename": asset.filename,
-            }
-        )
+        media_items.append(_serialize_composer_media_item(att.media_asset, workspace.id))
     if not media_items:
         for asset in pending_assets:
-            media_items.append(
-                {
-                    "url": asset.file.url if asset.file else "",
-                    "is_video": asset.is_video,
-                    "filename": asset.filename,
-                }
-            )
+            media_items.append(_serialize_composer_media_item(asset, workspace.id))
 
     # Resolve thumbnail/cover image URLs for per-account assets already saved
     thumb_ids = [
@@ -1497,14 +1554,7 @@ def preview(request, workspace_id):
         try:
             post_obj = Post.objects.get(id=post_id_str, workspace=workspace)
             for att in post_obj.media_attachments.select_related("media_asset").all():
-                asset = att.media_asset
-                media_items.append(
-                    {
-                        "url": asset.file.url if asset.file else "",
-                        "is_video": asset.is_video,
-                        "filename": asset.filename,
-                    }
-                )
+                media_items.append(_serialize_composer_media_item(att.media_asset, workspace.id))
         except Post.DoesNotExist:
             pass
 
@@ -1514,13 +1564,7 @@ def preview(request, workspace_id):
         pending_ids = request.session.get(session_key, [])
         if pending_ids:
             for asset in MediaAsset.objects.filter(id__in=pending_ids, workspace=workspace):
-                media_items.append(
-                    {
-                        "url": asset.file.url if asset.file else "",
-                        "is_video": asset.is_video,
-                        "filename": asset.filename,
-                    }
-                )
+                media_items.append(_serialize_composer_media_item(asset, workspace.id))
 
     return render(
         request,
@@ -1718,16 +1762,21 @@ def media_stream(request, workspace_id, asset_id):
     # which is how one frame-picker session could exhaust a web dyno.
     remote = is_s3_backend()
 
+    quality = request.GET.get("quality", "720p").strip().lower()
+    use_preview = quality != "original" and asset.is_video and asset.has_preview
+    target_key = asset.preview_name if use_preview else asset.file.name
+    content_type = "video/mp4" if use_preview else (asset.mime_type or "application/octet-stream")
+
     # The DB row can outlive the stored object (lifecycle rule, manual S3
     # deletion); opening/stat-ing it then raises a backend error rather than
     # returning an empty FieldFile, so map that to 404 instead of a 500.
     try:
-        size = asset.file.size
-        file_handle = None if remote else asset.file.open("rb")
+        storage = asset.file.storage
+        size = storage.size(target_key) if use_preview else asset.file.size
+        file_handle = None if remote else (storage.open(target_key, "rb") if use_preview else asset.file.open("rb"))
     except Exception:  # noqa: BLE001 - storage backends raise varied errors (OSError, botocore ClientError)
         raise Http404 from None
 
-    content_type = asset.mime_type or "application/octet-stream"
     range_match = _RANGE_HEADER_RE.match(request.headers.get("Range", ""))
 
     try:
@@ -1748,7 +1797,7 @@ def media_stream(request, workspace_id, asset_id):
                 response["Content-Range"] = f"bytes */{size}"
                 return response
             if remote:
-                body = open_object_range(asset.file.name, start, end)
+                body = open_object_range(target_key, start, end)
                 response = StreamingHttpResponse(
                     _iter_and_close(body),
                     status=206,
@@ -1764,7 +1813,7 @@ def media_stream(request, workspace_id, asset_id):
             response["Content-Length"] = str(end - start + 1)
             response["Content-Range"] = f"bytes {start}-{end}/{size}"
         elif remote:
-            body = open_object_range(asset.file.name)
+            body = open_object_range(target_key)
             response = StreamingHttpResponse(
                 _iter_and_close(body),
                 content_type=content_type,
@@ -1789,7 +1838,10 @@ def media_stream(request, workspace_id, asset_id):
     response["Accept-Ranges"] = "bytes"
     # Asset files are immutable per id - let the browser cache the stream so
     # reopening the frame picker doesn't re-download the whole video.
-    response["Cache-Control"] = "private, max-age=3600"
+    if use_preview or quality == "original" or not asset.is_video:
+        response["Cache-Control"] = "private, max-age=3600"
+    else:
+        response["Cache-Control"] = "private, no-cache"
     return response
 
 
@@ -2367,8 +2419,12 @@ def upload_media(request, workspace_id, post_id=None):
         media_type=media_type,
         mime_type=content_type,
         file_size=uploaded_file.size,
+        processing_status=MediaAsset.ProcessingStatus.PENDING,
         source="upload",
     )
+    from apps.media_library.tasks import process_media_asset
+
+    process_media_asset(str(asset.id))
 
     if post_id:
         post = get_object_or_404(Post, id=post_id, workspace=workspace)
@@ -2646,28 +2702,11 @@ def _build_idea_media_payload(idea):
     attachments = [att for att in idea.media_attachments.all() if att.media_asset_id and att.media_asset]
     media_payload = []
     for att in attachments:
-        asset = att.media_asset
-        media_payload.append(
-            {
-                "asset_id": str(asset.id),
-                "url": asset.file.url if asset.file else "",
-                "filename": asset.filename,
-                "media_type": asset.media_type,
-                "position": att.position,
-            }
-        )
+        media_payload.append(_build_idea_asset_entry(att.media_asset, idea.workspace_id, att.position))
 
     # Legacy fallback for ideas that only have the old single media pointer.
     if not media_payload and idea.media_asset_id and idea.media_asset:
-        media_payload.append(
-            {
-                "asset_id": str(idea.media_asset_id),
-                "url": idea.media_asset.file.url if idea.media_asset.file else "",
-                "filename": idea.media_asset.filename,
-                "media_type": idea.media_asset.media_type,
-                "position": 0,
-            }
-        )
+        media_payload.append(_build_idea_asset_entry(idea.media_asset, idea.workspace_id, 0))
     return media_payload, attachments
 
 
@@ -2796,7 +2835,7 @@ def _create_idea_media_asset(workspace, user, uploaded_file):
     else:
         media_type = MediaAsset.MediaType.DOCUMENT
 
-    return MediaAsset.objects.create(
+    asset = MediaAsset.objects.create(
         organization=workspace.organization,
         workspace=workspace,
         uploaded_by=user,
@@ -2805,8 +2844,13 @@ def _create_idea_media_asset(workspace, user, uploaded_file):
         media_type=media_type,
         mime_type=content_type,
         file_size=uploaded_file.size,
+        processing_status=MediaAsset.ProcessingStatus.PENDING,
         source="upload",
     )
+    from apps.media_library.tasks import process_media_asset
+
+    process_media_asset(str(asset.id))
+    return asset
 
 
 @login_required
@@ -2912,11 +2956,18 @@ def idea_upload_media(request, workspace_id):
         return JsonResponse({"error": "No file provided"}, status=400)
 
     asset = _create_idea_media_asset(workspace, request.user, uploaded_file)
+    entry = _build_idea_asset_entry(asset, workspace.id, 0)
     return JsonResponse(
         {
-            "asset_id": str(asset.id),
-            "filename": asset.filename,
-            "url": asset.file.url if asset.file else "",
+            "asset_id": entry["asset_id"],
+            "filename": entry["filename"],
+            "url": entry["url"],
+            "preview_url": entry["preview_url"],
+            "original_url": entry["original_url"],
+            "has_preview": entry["has_preview"],
+            "proxy_endpoint": entry["proxy_endpoint"],
+            "preview_size_display": entry["preview_size_display"],
+            "original_size_display": entry["original_size_display"],
             "size": asset.file_size,
             "media_type": asset.media_type,
         }

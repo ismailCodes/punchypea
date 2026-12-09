@@ -5,7 +5,7 @@ can_approve, display_timezone, and the parent Alpine scope (selectedPosts, diffO
 {% endcomment %}
 {% load tz approval_extras %}
 <div class="bg-white border border-stone-200 rounded-2xl hover:border-stone-300 hover:shadow-sm transition-all"
-     x-data="{ expanded: false, panel: null, comment: '', preview: null }">
+     x-data="{ expanded: false, panel: null, comment: '', previewAsset: null }">
     <div class="flex flex-wrap md:flex-nowrap items-start gap-3 p-4">
         {% if can_approve and post.is_actionable %}
         <input type="checkbox" :value="'{{ post.id }}'" x-model="selectedPosts"
@@ -111,22 +111,75 @@ can_approve, display_timezone, and the parent Alpine scope (selectedPosts, diffO
         {# video preview modal trigger #}
         {% for pm in post.media_attachments.all %}
         {% if pm.media_asset.is_video and pm.media_asset.file %}
-        <button @click="preview = '{{ pm.media_asset.preview_url|escapejs }}'"
+        {% with info=pm.media_asset.video_preview_info %}
+        {% url 'media_library:asset_preview_proxy' workspace_id=workspace.id asset_id=pm.media_asset.id as proxy_endpoint_url %}
+        <button @click="previewAsset = {
+                  previewUrl: '{{ info.preview_url|escapejs }}',
+                  originalUrl: '{{ info.original_url|escapejs }}',
+                  hasPreview: {{ info.has_preview|yesno:'true,false' }},
+                  proxyEndpoint: '{{ proxy_endpoint_url|escapejs }}',
+                  previewSize: '{{ info.preview_size_display|escapejs }}',
+                  originalSize: '{{ info.original_size_display|escapejs }}',
+                  filename: '{{ pm.media_asset.filename|escapejs }}'
+                }"
                 class="px-3 py-1.5 text-[0.8125rem] font-semibold rounded-full border border-stone-200 text-stone-600 hover:bg-stone-50 inline-flex items-center gap-1.5 transition-colors flex-shrink-0 cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Preview
         </button>
+        {% endwith %}
         {% endif %}
         {% endfor %}
         <template x-teleport="body">
-            <div x-show="preview" x-cloak x-transition.opacity @keydown.escape.window="preview = null"
+            <div x-show="previewAsset" x-cloak x-transition.opacity @keydown.escape.window="previewAsset = null"
                  class="fixed inset-0 z-50 flex items-center justify-center"
                  style="background: rgba(9,13,22,0.82); padding: 2rem;">
-                <div @click.outside="preview = null" style="position: relative; width: 100%; max-width: 1100px;">
-                    <button @click="preview = null" class="text-white font-semibold text-[0.8125rem] cursor-pointer"
-                            style="position: absolute; top: -2rem; right: 0; opacity: 0.9;">Close &#x2715;</button>
-                    <template x-if="preview">
-                        <video :src="preview" controls autoplay playsinline preload="metadata"
-                               style="display: block; width: 100%; max-height: 85vh; background: #000; border-radius: 0.75rem;"></video>
+                <div @click.outside="previewAsset = null" style="position: relative; width: 100%; max-width: 1100px;">
+                    <template x-if="previewAsset">
+                        <div x-data="ppVideoQualityPlayer(previewAsset)"
+                             x-init="initPlayer()"
+                             class="pp-video-player">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-white">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="text-xs font-semibold truncate max-w-[260px]" x-text="previewAsset.filename"></span>
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/10 text-stone-200">
+                                        <span class="w-1.5 h-1.5 rounded-full"
+                                              :class="quality === 'original' ? 'bg-amber-400' : (hasPreview ? 'bg-emerald-400' : 'bg-stone-400')"></span>
+                                        <span x-text="statusLabel"></span>
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-3 ml-auto">
+                                    <div class="inline-flex items-center p-0.5 rounded-full bg-white/10 border border-white/15"
+                                         role="group" aria-label="Preview video quality">
+                                        <button type="button"
+                                                @click="setQuality('720p')"
+                                                data-quality-btn="720p"
+                                                :aria-pressed="quality === '720p'"
+                                                class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+                                                :class="quality === '720p' ? 'bg-white text-stone-900' : 'text-stone-200 hover:text-white'">
+                                            720p
+                                        </button>
+                                        <button type="button"
+                                                @click="setQuality('original')"
+                                                data-quality-btn="original"
+                                                :aria-pressed="quality === 'original'"
+                                                class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+                                                :class="quality === 'original' ? 'bg-white text-stone-900' : 'text-stone-200 hover:text-white'">
+                                            Original
+                                        </button>
+                                    </div>
+                                    <button type="button" @click="destroy(); previewAsset = null"
+                                            class="text-white font-semibold text-[0.8125rem] cursor-pointer opacity-90 hover:opacity-100">
+                                        Close &#x2715;
+                                    </button>
+                                </div>
+                            </div>
+                            <video x-ref="video"
+                                   :src="currentSrc"
+                                   :data-preview-url="previewAsset.previewUrl"
+                                   :data-original-url="previewAsset.originalUrl"
+                                   :data-has-preview="hasPreview ? 'true' : 'false'"
+                                   controls autoplay playsinline preload="metadata"
+                                   style="display: block; width: 100%; max-height: 85vh; background: #000; border-radius: 0.75rem;"></video>
+                        </div>
                     </template>
                 </div>
             </div>

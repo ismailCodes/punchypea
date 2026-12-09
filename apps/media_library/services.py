@@ -318,7 +318,19 @@ def restore_version(asset, version, restored_by):
             "updated_at",
         ]
     )
+    if asset.is_video:
+        delete_video_preview(asset)
     return new_version
+
+
+def delete_video_preview(asset) -> None:
+    """Remove any stored 720p preview copy for ``asset`` (best-effort)."""
+    if not asset.file:
+        return
+    with contextlib.suppress(Exception):
+        storage = asset.file.storage
+        if storage.exists(asset.preview_name):
+            storage.delete(asset.preview_name)
 
 
 def delete_asset(asset):
@@ -329,6 +341,8 @@ def delete_asset(asset):
     referencing_posts = _check_post_references(asset)
     if referencing_posts:
         raise ProtectedAssetError(referencing_posts)
+
+    delete_video_preview(asset)
 
     # Delete the file and thumbnail from storage
     if asset.file:
@@ -728,6 +742,102 @@ def trim_video(input_path, output_path, start_seconds, end_seconds):
     )
     if result.returncode != 0:
         raise RuntimeError(f"FFmpeg trim failed: {result.stderr.decode()}")
+
+
+def generate_video_preview(asset, *, source_path: str | None = None, force: bool = False) -> bool:
+    """Transcode a 720p (~2 Mbps) H.264/AAC +faststart MP4 preview copy for ``asset``.
+
+    Works across both local and S3/R2 storage backends. Fails softly (returns
+    ``False`` without raising) if ``ffmpeg`` is absent or transcoding fails so
+    uploads and tests without ``ffmpeg`` continue cleanly with original fallback.
+    """
+    if not asset.is_video or not asset.file:
+        return False
+
+    storage = asset.file.storage
+    preview_name = asset.preview_name
+    if not force and storage.exists(preview_name):
+        return True
+
+    cleanup_src = False
+    src_path = source_path
+    out_path = None
+    try:
+        if not src_path:
+            try:
+                src_path = asset.file.path
+            except NotImplementedError:
+                from .storage import download_to_path
+
+                ext = f".{asset.file_extension}" if asset.file_extension else ".mp4"
+                fd_in, src_path = tempfile.mkstemp(suffix=ext, prefix=f"{settings.BRAND_SLUG}_prev_in_")
+                os.close(fd_in)
+                cleanup_src = True
+                download_to_path(asset.file, src_path)
+
+        fd_out, out_path = tempfile.mkstemp(suffix=".mp4", prefix=f"{settings.BRAND_SLUG}_prev_out_")
+        os.close(fd_out)
+
+        timeout = getattr(settings, "MEDIA_LIBRARY_FFMPEG_TIMEOUT", 300)
+        cmd = [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            str(src_path),
+            "-vf",
+            "scale=-2:'min(720,ih)'",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "26",
+            "-maxrate",
+            "2M",
+            "-bufsize",
+            "4M",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "96k",
+            "-movflags",
+            "+faststart",
+            out_path,
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        if result.returncode != 0 or not os.path.exists(out_path) or os.path.getsize(out_path) == 0:
+            logger.warning(
+                "ffmpeg 720p preview generation failed for asset %s: %s",
+                asset.id,
+                (result.stderr or "")[-500:],
+            )
+            return False
+
+        if storage.exists(preview_name):
+            storage.delete(preview_name)
+        from django.core.files.base import File
+
+        with open(out_path, "rb") as f:
+            storage.save(preview_name, File(f, name=os.path.basename(preview_name)))
+        return True
+    except FileNotFoundError:
+        logger.warning("ffmpeg not found on PATH; skipping 720p preview generation for asset %s", asset.id)
+        return False
+    except Exception:
+        logger.exception("Failed to generate 720p preview for asset %s", asset.id)
+        return False
+    finally:
+        if cleanup_src and src_path:
+            with contextlib.suppress(OSError):
+                os.unlink(src_path)
+        if out_path:
+            with contextlib.suppress(OSError):
+                os.unlink(out_path)
 
 
 # Minimum asset age (days) the orphaned-media sweep considers — the single source

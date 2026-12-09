@@ -18,9 +18,7 @@
         <img src="{{ asset.file.url }}" alt="{{ asset.original_filename }}"
              class="w-full max-h-80 object-contain">
       {% elif asset.file_type == 'video' %}
-        <video controls class="w-full max-h-80" preload="metadata">
-          <source src="{{ asset.file.url }}" type="{{ asset.mime_type }}">
-        </video>
+        {% include "partials/_video_preview_player.html" with video_class="w-full max-h-80" %}
       {% elif asset.file_type == 'document' %}
         <div class="flex items-center justify-center py-16">
           <div class="text-center">

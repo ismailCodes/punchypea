@@ -19,7 +19,7 @@ Context: assets, workspace, post (optional).
         {% if asset.thumbnail %}
         <img src="{{ asset.thumbnail.url }}" class="w-full h-full object-cover" alt="{{ asset.filename }}">
         {% elif asset.is_video and asset.file %}
-        <video src="{{ asset.file.url }}#t=0.5" class="w-full h-full object-cover" muted preload="metadata"></video>
+        <video src="{{ asset.preview_url }}#t=0.5" class="w-full h-full object-cover" muted preload="metadata"></video>
         {% elif asset.file %}
         <img src="{{ asset.file.url }}" class="w-full h-full object-cover" alt="{{ asset.filename }}">
         {% else %}

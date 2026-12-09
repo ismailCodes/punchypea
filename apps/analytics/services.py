@@ -823,12 +823,13 @@ def _media_kind(post: PlatformPost) -> str:
     return platform_default.get(post.social_account.platform, "Post")
 
 
-def _first_media_preview(post: PlatformPost) -> dict[str, str] | None:
+def _first_media_preview(post: PlatformPost) -> dict[str, Any] | None:
     """First attachment's preview: {"url", "kind"} where kind is "image" or "video".
 
     Prefers the asset's generated thumbnail (always an image). Falls back to the
-    asset's own file so videos without a poster still render — the template uses
-    a ``<video>`` element with ``#t=0.5`` to show a poster frame.
+    asset's 720p preview copy (with original URL metadata for quality toggling) so
+    videos without a poster still render — the template uses a ``<video>`` element
+    with ``#t=0.5`` to show a poster frame.
     """
     pm = next(iter(post.post.media_attachments.all()), None)
     if pm is None:
@@ -837,5 +838,16 @@ def _first_media_preview(post: PlatformPost) -> dict[str, str] | None:
     if asset.thumbnail:
         return {"url": asset.thumbnail.url, "kind": "image"}
     if asset.file:
-        return {"url": asset.file.url, "kind": "video" if asset.is_video else "image"}
+        if asset.is_video:
+            info = asset.video_preview_info()
+            return {
+                "url": info["preview_url"],
+                "preview_url": info["preview_url"],
+                "original_url": info["original_url"],
+                "has_preview": info["has_preview"],
+                "preview_size_display": info["preview_size_display"],
+                "original_size_display": info["original_size_display"],
+                "kind": "video",
+            }
+        return {"url": asset.file.url, "kind": "image"}
     return None

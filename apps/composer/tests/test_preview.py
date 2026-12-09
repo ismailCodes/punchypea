@@ -62,3 +62,41 @@ class ComposerPreviewTests(ComposerTestCase):
         )
 
         self.assertEqual(response.status_code, 405)
+
+    def test_preview_uses_720p_preview_and_exposes_original_for_video(self):
+        import tempfile
+
+        from django.core.files.base import ContentFile
+        from django.test import override_settings
+
+        from apps.composer.models import Post, PostMedia
+        from apps.media_library.models import MediaAsset
+
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            video = MediaAsset.objects.create(
+                organization=self.org,
+                workspace=self.workspace,
+                uploaded_by=self.user,
+                file=ContentFile(b"orig-video", name="clip.mp4"),
+                filename="clip.mp4",
+                media_type=MediaAsset.MediaType.VIDEO,
+                mime_type="video/mp4",
+                file_size=10,
+            )
+            video.file.storage.save(video.preview_name, ContentFile(b"720p-video"))
+            post = Post.objects.create(workspace=self.workspace, author=self.user, caption="Video preview")
+            PostMedia.objects.create(post=post, media_asset=video, position=0)
+
+            response = self._preview_post(
+                {
+                    "caption": "Video preview",
+                    "selected_accounts": str(self.account.id),
+                    "_autosave_post_id": str(post.id),
+                }
+            )
+            self.assertEqual(response.status_code, 200)
+            html = response.content.decode()
+            self.assertIn(f'src="{video.preview_url}#t=0.5"', html)
+            self.assertIn(f'data-preview-url="{video.preview_url}"', html)
+            self.assertIn(f'data-original-url="{video.original_url}"', html)
+            self.assertIn('data-has-preview="true"', html)

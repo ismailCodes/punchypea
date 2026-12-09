@@ -1679,9 +1679,29 @@
          class="panel-right-backdrop"></div>
     <div class="panel-right border-l border-stone-200 bg-stone-50 lg:bg-stone-50 flex flex-col"
          :class="{ 'is-open': showPreviewPanel }">
-        <div class="px-4 py-3 border-b border-stone-100 flex items-center justify-between">
+        <div class="px-4 py-3 border-b border-stone-100 flex items-center justify-between gap-2">
             <h3 class="text-xs font-semibold text-stone-500 uppercase tracking-wider">Preview</h3>
             <div class="flex items-center gap-2">
+                <div x-show="hasVideoAttached" x-cloak
+                     class="inline-flex items-center p-0.5 rounded-full border border-stone-200 bg-white"
+                     role="group" aria-label="Preview video quality">
+                    <button type="button"
+                            @click="setPreviewQuality('720p')"
+                            data-quality-btn="720p"
+                            :aria-pressed="previewQuality === '720p'"
+                            class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition-colors cursor-pointer"
+                            :class="previewQuality === '720p' ? 'bg-stone-900 text-white' : 'text-stone-500 hover:text-stone-800'">
+                        720p
+                    </button>
+                    <button type="button"
+                            @click="setPreviewQuality('original')"
+                            data-quality-btn="original"
+                            :aria-pressed="previewQuality === 'original'"
+                            class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition-colors cursor-pointer"
+                            :class="previewQuality === 'original' ? 'bg-stone-900 text-white' : 'text-stone-500 hover:text-stone-800'">
+                        Original
+                    </button>
+                </div>
                 <span class="text-xs text-stone-400 tabular-nums"
                       x-show="selectedAccounts.length > 0"
                       x-text="selectedAccounts.length + (selectedAccounts.length === 1 ? ' platform' : ' platforms')">
@@ -1876,15 +1896,37 @@
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="opacity-0 scale-95"
              x-transition:enter-end="opacity-100 scale-100">
-            <div class="px-4 sm:px-6 py-4 border-b border-stone-100 flex items-center justify-between">
+            <div class="px-4 sm:px-6 py-4 border-b border-stone-100 flex items-center justify-between gap-3">
                 <div>
                     <h2 class="text-base font-semibold text-stone-900">Choose thumbnail from video</h2>
                     <p class="text-xs text-stone-400">Scrub to the frame you want, then grab it</p>
                 </div>
-                <button @click="closeFramePicker()"
-                        class="w-8 h-8 rounded-lg border border-stone-200 text-stone-400 hover:text-stone-600 hover:border-stone-300 flex items-center justify-center transition-all duration-150 cursor-pointer flex-shrink-0">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <div x-show="frameAssetId"
+                         class="inline-flex items-center p-0.5 rounded-full border border-stone-200 bg-stone-50"
+                         role="group" aria-label="Frame picker video quality">
+                        <button type="button"
+                                @click="setFrameQuality('720p')"
+                                data-quality-btn="720p"
+                                :aria-pressed="frameQuality === '720p'"
+                                class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+                                :class="frameQuality === '720p' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:text-stone-900'">
+                            720p
+                        </button>
+                        <button type="button"
+                                @click="setFrameQuality('original')"
+                                data-quality-btn="original"
+                                :aria-pressed="frameQuality === 'original'"
+                                class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+                                :class="frameQuality === 'original' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:text-stone-900'">
+                            Original
+                        </button>
+                    </div>
+                    <button @click="closeFramePicker()"
+                            class="w-8 h-8 rounded-lg border border-stone-200 text-stone-400 hover:text-stone-600 hover:border-stone-300 flex items-center justify-center transition-all duration-150 cursor-pointer flex-shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
             </div>
             <div class="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3">
                 <div class="relative bg-black rounded-xl overflow-hidden aspect-video">
@@ -1935,6 +1977,61 @@
             </div>
         </div>
     </div>
+
+        <!-- Composer Video Preview Lightbox Modal -->
+        <div x-show="videoPreviewAsset" x-cloak x-transition.opacity
+             @open-composer-video-preview.window="openComposerVideoPreview($event.detail)"
+             @keydown.escape.window="videoPreviewAsset && closeComposerVideoPreview()"
+             class="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-8"
+             style="background: rgba(9,13,22,0.82);">
+            <div @click.outside="closeComposerVideoPreview()" class="relative w-full max-w-4xl">
+                <template x-if="videoPreviewAsset">
+                    <div x-data="ppVideoQualityPlayer(videoPreviewAsset)"
+                         x-init="initPlayer()"
+                         class="pp-video-player">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-white">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="text-xs font-semibold truncate max-w-[260px]" x-text="videoPreviewAsset.filename || 'Video preview'"></span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/10 text-stone-200">
+                                    <span class="w-1.5 h-1.5 rounded-full"
+                                          :class="quality === 'original' ? 'bg-amber-400' : (hasPreview ? 'bg-emerald-400' : 'bg-stone-400')"></span>
+                                    <span x-text="statusLabel"></span>
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-3 ml-auto">
+                                <div class="inline-flex items-center p-0.5 rounded-full bg-white/10 border border-white/15"
+                                     role="group" aria-label="Preview video quality">
+                                    <button type="button"
+                                            @click="setQuality('720p')"
+                                            data-quality-btn="720p"
+                                            :aria-pressed="quality === '720p'"
+                                            class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+                                            :class="quality === '720p' ? 'bg-white text-stone-900' : 'text-stone-200 hover:text-white'">
+                                        720p
+                                    </button>
+                                    <button type="button"
+                                            @click="setQuality('original')"
+                                            data-quality-btn="original"
+                                            :aria-pressed="quality === 'original'"
+                                            class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+                                            :class="quality === 'original' ? 'bg-white text-stone-900' : 'text-stone-200 hover:text-white'">
+                                        Original
+                                    </button>
+                                </div>
+                                <button type="button" @click="destroy(); closeComposerVideoPreview()"
+                                        class="text-white font-semibold text-xs cursor-pointer opacity-90 hover:opacity-100">
+                                    Close &#x2715;
+                                </button>
+                            </div>
+                        </div>
+                        <video x-ref="video"
+                               :src="currentSrc"
+                               controls autoplay playsinline preload="metadata"
+                               class="block w-full max-h-[82vh] bg-black rounded-xl"></video>
+                    </div>
+                </template>
+            </div>
+        </div>
 
     <!-- Save toast -->
     <div class="toast-saved" x-show="showSaveToast" x-cloak
@@ -2077,6 +2174,8 @@ function composerApp() {
         get unsplashSelectedCount() { return Object.keys(this.unsplashSelected).length; },
 
         // Frame picker (YouTube thumbnail upload / TikTok cover timestamp)
+        previewQuality: window.ppVideoQuality ? window.ppVideoQuality.getPreference() : '720p',
+        videoPreviewAsset: null,
         hasMediaAttached: false,
         hasVideoAttached: false,
         hasSingleVideoAttached: false,
@@ -2085,6 +2184,7 @@ function composerApp() {
         framePickerMode: 'upload',
         tiktokCoverPreview: {},
         frameAssetId: null,
+        frameQuality: window.ppVideoQuality ? window.ppVideoQuality.getPreference() : '720p',
         frameVideoUrl: '',
         frameVideoCors: false,
         frameDuration: 0,
@@ -2254,8 +2354,36 @@ function composerApp() {
             this.$nextTick(syncVideoAttached);
             document.body.addEventListener('previewUpdate', syncVideoAttached);
             document.body.addEventListener('htmx:afterSwap', (e) => {
-                if (e.target && e.target.id === 'media-list') syncVideoAttached();
+                if (e.target && e.target.id === 'media-list') {
+                    syncVideoAttached();
+                    if (window.ppVideoQuality) {
+                        window.ppVideoQuality.syncContainerVideos(e.target, this.previewQuality);
+                    }
+                }
+                if (e.target && e.target.id === 'preview-panel' && window.ppVideoQuality) {
+                    window.ppVideoQuality.syncContainerVideos(e.target, this.previewQuality);
+                }
             });
+            window.addEventListener('pp-video-quality-change', (e) => {
+                const next = e?.detail?.quality;
+                if (!next) return;
+                this.previewQuality = next === 'original' ? 'original' : '720p';
+                this.frameQuality = this.previewQuality;
+                const panel = document.getElementById('preview-panel');
+                if (panel && window.ppVideoQuality) {
+                    window.ppVideoQuality.syncContainerVideos(panel, this.previewQuality);
+                }
+                const list = document.getElementById('media-list');
+                if (list && window.ppVideoQuality) {
+                    window.ppVideoQuality.syncContainerVideos(list, this.previewQuality);
+                }
+            });
+            if (window.ppVideoQuality) {
+                this.$nextTick(() => {
+                    const panel = document.getElementById('preview-panel');
+                    if (panel) window.ppVideoQuality.syncContainerVideos(panel, this.previewQuality);
+                });
+            }
         },
 
         toggleAccount(id) {
@@ -2468,6 +2596,26 @@ function composerApp() {
             return `${h}:${m}:${sec}`;
         },
 
+        setPreviewQuality(mode) {
+            const next = mode === 'original' ? 'original' : '720p';
+            this.previewQuality = next;
+            this.frameQuality = next;
+            if (window.ppVideoQuality) {
+                window.ppVideoQuality.setPreference(next);
+                window.ppVideoQuality.syncContainerVideos(document.getElementById('preview-panel'), next);
+                window.ppVideoQuality.syncContainerVideos(document.getElementById('media-list'), next);
+            }
+            window.dispatchEvent(new CustomEvent('pp-video-quality-change', { detail: { quality: next } }));
+        },
+
+        openComposerVideoPreview(asset) {
+            this.videoPreviewAsset = asset || null;
+        },
+
+        closeComposerVideoPreview() {
+            this.videoPreviewAsset = null;
+        },
+
         openFramePicker(accId, mode = 'upload') {
             const attached = document.querySelector('#media-list video');
             if (!attached) return;
@@ -2475,8 +2623,9 @@ function composerApp() {
             // and (without bucket CORS) would taint the capture canvas.
             const assetId = attached.dataset.assetId;
             this.frameAssetId = assetId || null;
+            this.frameQuality = window.ppVideoQuality ? window.ppVideoQuality.getPreference() : '720p';
             const url = assetId
-                ? `/workspace/{{ workspace.id }}/compose/media-stream/${assetId}/`
+                ? `/workspace/{{ workspace.id }}/compose/media-stream/${assetId}/?quality=${this.frameQuality}`
                 : attached.getAttribute('src').split('#')[0];
             this.frameVideoUrl = url;
             // crossorigin only helps when the file is actually cross-origin
@@ -2501,6 +2650,23 @@ function composerApp() {
                 }
                 this._generateFilmstrip();
             });
+        },
+
+        setFrameQuality(mode) {
+            const next = mode === 'original' ? 'original' : '720p';
+            this.frameQuality = next;
+            this.previewQuality = next;
+            if (window.ppVideoQuality) {
+                window.ppVideoQuality.setPreference(next);
+            }
+            window.dispatchEvent(new CustomEvent('pp-video-quality-change', { detail: { quality: next } }));
+            if (!this.frameAssetId) return;
+            const newUrl = `/workspace/{{ workspace.id }}/compose/media-stream/${this.frameAssetId}/?quality=${next}`;
+            this.frameVideoUrl = newUrl;
+            const v = this.$refs && this.$refs.frameVideo;
+            if (v && window.ppVideoQuality) {
+                window.ppVideoQuality.swapVideoSource(v, newUrl);
+            }
         },
 
         closeFramePicker() {

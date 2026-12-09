@@ -25,9 +25,7 @@
       {% if asset.file_type == 'image' or asset.file_type == 'gif' %}
         <img src="{{ asset.file.url }}" alt="{{ asset.original_filename }}" class="w-full max-h-[600px] object-contain">
       {% elif asset.file_type == 'video' %}
-        <video controls class="w-full max-h-[600px]" preload="metadata">
-          <source src="{{ asset.file.url }}" type="{{ asset.mime_type }}">
-        </video>
+        {% include "partials/_video_preview_player.html" with video_class="w-full max-h-[600px]" %}
       {% else %}
         <div class="flex items-center justify-center py-24">
           <svg class="w-16 h-16" style="color: var(--text-ghost);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>

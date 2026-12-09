@@ -22,7 +22,7 @@ from .services import (
     delete_asset,
     restore_version,
 )
-from .tasks import process_image_edit, process_media_asset, process_video_trim
+from .tasks import process_image_edit, process_media_asset, process_video_trim, queue_video_preview_generation
 from .validators import get_accepted_file_types
 
 
@@ -759,8 +759,50 @@ def processing_status(request, workspace_id, asset_id):
         {
             "status": asset.processing_status,
             "thumbnail_url": asset.thumbnail.url if asset.thumbnail else None,
+            "has_preview": asset.has_preview if asset.is_video else False,
+            "preview_url": asset.preview_url if asset.is_video else None,
+            "original_url": asset.original_url,
         }
     )
+
+
+def _preview_proxy_payload(asset: MediaAsset, *, queued: bool = False) -> dict[str, object]:
+    info = asset.video_preview_info()
+    status = "ready" if info["has_preview"] else ("generating" if queued else "pending")
+    return {
+        "status": status,
+        "has_preview": info["has_preview"],
+        "preview_url": info["preview_url"],
+        "original_url": info["original_url"],
+        "preview_size_display": info["preview_size_display"],
+        "original_size_display": info["original_size_display"],
+    }
+
+
+def _handle_asset_preview_proxy(request, asset: MediaAsset) -> JsonResponse:
+    if not asset.is_video or not asset.file:
+        raise Http404
+    if request.method == "POST":
+        if not asset.has_preview:
+            queue_video_preview_generation(str(asset.id))
+            return JsonResponse(_preview_proxy_payload(asset, queued=True), status=202)
+        return JsonResponse(_preview_proxy_payload(asset))
+    return JsonResponse(_preview_proxy_payload(asset))
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def asset_preview_proxy(request, workspace_id, asset_id):
+    """Return 720p preview status/URLs or queue on-demand 720p proxy generation."""
+    workspace = _get_workspace_or_404(request, workspace_id)
+    asset = get_object_or_404(
+        MediaAsset.objects.for_workspace_with_shared(
+            workspace_id=workspace.id,
+            organization_id=workspace.organization_id,
+        ),
+        pk=asset_id,
+    )
+    return _handle_asset_preview_proxy(request, asset)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -1141,3 +1183,15 @@ def shared_tag_autocomplete(request):
             if query in tag.lower():
                 all_tags.add(tag)
     return JsonResponse(sorted(all_tags)[:20], safe=False)
+
+
+@login_required
+@require_org_role("member")
+@require_http_methods(["GET", "POST"])
+def shared_asset_preview_proxy(request, asset_id):
+    """Org-shared library endpoint for 720p preview status and on-demand generation."""
+    org = request.org
+    if not org:
+        raise Http404
+    asset = get_object_or_404(MediaAsset.objects.shared_only(org.id), pk=asset_id)
+    return _handle_asset_preview_proxy(request, asset)

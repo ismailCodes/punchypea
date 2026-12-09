@@ -537,7 +537,20 @@
                                         <template x-for="(media, index) in createMediaAssets" :key="media.asset_id + '-' + index">
                                             <div class="idea-media-existing-card">
                                                 <template x-if="media.media_type === 'video'">
-                                                    <video :src="media.url" muted playsinline preload="metadata"></video>
+                                                    <div class="relative w-full h-full"
+                                                         x-data="{ q: (window.ppVideoQuality ? window.ppVideoQuality.getPreference() : '720p') }"
+                                                         @pp-video-quality-change.window="q = $event.detail.quality">
+                                                        <video :src="q === 'original' ? (media.original_url || media.url) : (media.has_preview ? (media.preview_url || media.url) : (media.original_url || media.url))"
+                                                               muted playsinline preload="metadata" controls class="w-full h-full object-cover"></video>
+                                                        <div class="absolute top-1.5 left-1.5 z-10 inline-flex rounded-full bg-black/70 p-0.5 text-[10px] font-semibold text-white" @click.stop>
+                                                            <button type="button" @click="q = '720p'; window.ppVideoQuality && window.ppVideoQuality.setPreference('720p'); window.dispatchEvent(new CustomEvent('pp-video-quality-change', { detail: { quality: '720p' } }))"
+                                                                    class="px-1.5 py-0.5 rounded-full cursor-pointer"
+                                                                    :class="q === '720p' ? 'bg-white text-stone-900' : 'text-white/80'">720p</button>
+                                                            <button type="button" @click="q = 'original'; window.ppVideoQuality && window.ppVideoQuality.setPreference('original'); window.dispatchEvent(new CustomEvent('pp-video-quality-change', { detail: { quality: 'original' } }))"
+                                                                    class="px-1.5 py-0.5 rounded-full cursor-pointer"
+                                                                    :class="q === 'original' ? 'bg-white text-stone-900' : 'text-white/80'">Orig</button>
+                                                        </div>
+                                                    </div>
                                                 </template>
                                                 <template x-if="media.media_type !== 'video'">
                                                     <img :src="media.url" alt="Preview">
@@ -1009,6 +1022,7 @@
             }
         });
     </script>
+    <script src="{% static 'js/video-quality.js' %}"></script>
     <script src="{% static 'js/alpine.min.js' %}" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
@@ -1226,6 +1240,12 @@
                 items.push({
                     asset_id: data.asset_id,
                     url: data.url || '',
+                    preview_url: data.preview_url || data.url || '',
+                    original_url: data.original_url || data.url || '',
+                    has_preview: Boolean(data.has_preview),
+                    proxy_endpoint: data.proxy_endpoint || '',
+                    preview_size_display: data.preview_size_display || '',
+                    original_size_display: data.original_size_display || '',
                     filename: data.filename || (file && file.name) || '',
                     media_type: data.media_type || ((file && file.type && file.type.startsWith('video/')) ? 'video' : 'image'),
                 });

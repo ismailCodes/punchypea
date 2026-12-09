@@ -1,0 +1,62 @@
+{% comment %}
+Reusable video preview player with 720p (default) <-> Original quality toggle.
+Expects: asset, workspace (optional), is_shared_library (optional), video_class (optional).
+{% endcomment %}
+{% with info=asset.video_preview_info %}
+{% if is_shared_library %}
+  {% url 'media_library_org:shared_asset_preview_proxy' asset_id=asset.id as proxy_endpoint_url %}
+{% elif workspace %}
+  {% url 'media_library:asset_preview_proxy' workspace_id=workspace.id asset_id=asset.id as proxy_endpoint_url %}
+{% endif %}
+<div class="pp-video-player"
+     x-data="ppVideoQualityPlayer({
+       previewUrl: '{{ info.preview_url|escapejs }}',
+       originalUrl: '{{ info.original_url|escapejs }}',
+       hasPreview: {{ info.has_preview|yesno:'true,false' }},
+       proxyEndpoint: '{{ proxy_endpoint_url|default:""|escapejs }}',
+       previewSize: '{{ info.preview_size_display|escapejs }}',
+       originalSize: '{{ info.original_size_display|escapejs }}'
+     })"
+     x-init="initPlayer()">
+  <video x-ref="video"
+         src="{{ info.preview_url }}"
+         :src="currentSrc"
+         data-preview-url="{{ info.preview_url }}"
+         data-original-url="{{ info.original_url }}"
+         data-has-preview="{{ info.has_preview|yesno:'true,false' }}"
+         {% if asset.thumbnail %}poster="{{ asset.thumbnail.url }}"{% endif %}
+         controls
+         playsinline
+         preload="metadata"
+         class="{{ video_class|default:'w-full max-h-[600px]' }} bg-black block"></video>
+
+  <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t text-xs"
+       style="border-color: var(--border, #E7E5E4); background: var(--surface-0, #FFF);">
+    <div class="inline-flex items-center gap-1.5 min-w-0">
+      <span class="inline-block w-1.5 h-1.5 rounded-full flex-shrink-0"
+            :class="quality === 'original' ? 'bg-amber-500' : (hasPreview ? 'bg-emerald-500' : 'bg-stone-400')"></span>
+      <span class="font-medium truncate" style="color: var(--text-secondary, #57534E);" x-text="statusLabel"></span>
+    </div>
+    <div class="inline-flex items-center p-0.5 rounded-full border"
+         style="border-color: var(--border, #E7E5E4); background: var(--surface-1, #FAFAF9);"
+         role="group" aria-label="Preview video quality">
+      <button type="button"
+              @click="setQuality('720p')"
+              data-quality-btn="720p"
+              :aria-pressed="quality === '720p'"
+              class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+              :class="quality === '720p' ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'">
+        720p
+      </button>
+      <button type="button"
+              @click="setQuality('original')"
+              data-quality-btn="original"
+              :aria-pressed="quality === 'original'"
+              class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+              :class="quality === 'original' ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'">
+        Original
+      </button>
+    </div>
+  </div>
+</div>
+{% endwith %}
