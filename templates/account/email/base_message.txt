@@ -1,0 +1,7 @@
+{% load i18n %}{% autoescape off %}{% blocktrans with brand_name=brand.name|default:"PunchyPea" %}Hello from {{ brand_name }}!{% endblocktrans %}
+
+{% block content %}{% endblock content %}
+
+{% blocktrans with brand_name=brand.name|default:"PunchyPea" %}Thank you for using {{ brand_name }}!{% endblocktrans %}{% if app_url %}
+{{ app_url }}{% endif %}
+{% endautoescape %}

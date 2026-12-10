@@ -42,7 +42,14 @@ def custom_signup_url(settings):
 def google(settings):
     """A configured Google app, so the provider resolves in the callback flow."""
     providers = copy.deepcopy(settings.SOCIALACCOUNT_PROVIDERS)
-    providers["google"]["APP"] = {"client_id": "test-client", "secret": "test-secret"}
+    providers.setdefault(
+        "google",
+        {
+            "SCOPE": ["profile", "email"],
+            "AUTH_PARAMS": {"access_type": "online"},
+            "VERIFIED_EMAIL": True,
+        },
+    )["APP"] = {"client_id": "test-client", "secret": "test-secret"}
     settings.SOCIALACCOUNT_PROVIDERS = providers
 
 

@@ -103,7 +103,13 @@ class AccountAdapter(DefaultAccountAdapter):
         )
 
     def render_mail(self, template_prefix, email, context, headers=None):
-        context = {**context, "brand": get_brand_dict()}
+        brand = get_brand_dict()
+        brand["name"] = getattr(settings, "BRAND_NAME", brand["name"])
+        context = {
+            **context,
+            "brand": brand,
+            "app_url": getattr(settings, "APP_URL", "http://localhost:8000").rstrip("/"),
+        }
         if "signup_url" in context:
             request = context.get("request")
             custom = custom_signup_url(request)
@@ -119,6 +125,15 @@ class AccountAdapter(DefaultAccountAdapter):
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
     """Custom adapter that syncs Google social logins to OAuthConnection."""
+
+    def list_apps(self, request, provider=None, client_id=None):
+        """Exclude social apps missing either client_id or secret so unconfigured providers never render."""
+        apps = super().list_apps(request, provider=provider, client_id=client_id)
+        return [
+            app
+            for app in apps
+            if str(getattr(app, "client_id", "") or "").strip() and str(getattr(app, "secret", "") or "").strip()
+        ]
 
     def populate_user(self, request, sociallogin, data):
         """Set user.name from Google profile (custom User model has 'name', not first/last)."""

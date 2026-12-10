@@ -356,23 +356,27 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 # Google OAuth for user login/signup (separate from PLATFORM_GOOGLE_* used for publishing)
-GOOGLE_AUTH_CLIENT_ID = env("GOOGLE_AUTH_CLIENT_ID", default="")
-GOOGLE_AUTH_CLIENT_SECRET = env("GOOGLE_AUTH_CLIENT_SECRET", default="")
+GOOGLE_AUTH_CLIENT_ID = env("GOOGLE_AUTH_CLIENT_ID", default="").strip()
+GOOGLE_AUTH_CLIENT_SECRET = env("GOOGLE_AUTH_CLIENT_SECRET", default="").strip()
 
 # Unsplash stock-photo search in the composer (optional; empty disables the feature)
 UNSPLASH_ACCESS_KEY = env("UNSPLASH_ACCESS_KEY", default="")
 
-SOCIALACCOUNT_PROVIDERS = {
-    "google": {
-        "APP": {
-            "client_id": GOOGLE_AUTH_CLIENT_ID,
-            "secret": GOOGLE_AUTH_CLIENT_SECRET,
+SOCIALACCOUNT_PROVIDERS: dict[str, dict[str, object]] = (
+    {
+        "google": {
+            "APP": {
+                "client_id": GOOGLE_AUTH_CLIENT_ID,
+                "secret": GOOGLE_AUTH_CLIENT_SECRET,
+            },
+            "SCOPE": ["profile", "email"],
+            "AUTH_PARAMS": {"access_type": "online"},
+            "VERIFIED_EMAIL": True,
         },
-        "SCOPE": ["profile", "email"],
-        "AUTH_PARAMS": {"access_type": "online"},
-        "VERIFIED_EMAIL": True,
-    },
-}
+    }
+    if (GOOGLE_AUTH_CLIENT_ID and GOOGLE_AUTH_CLIENT_SECRET)
+    else {}
+)
 
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
