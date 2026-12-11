@@ -8,11 +8,15 @@ from django.utils import timezone
 from .models import PostingSlot, Queue, QueueEntry
 
 # Default posting slots created automatically for newly connected channels.
+# US-aligned non-round minutes (minute % 5 != 0) across all 7 days.
 DEFAULT_POSTING_SLOTS = {
-    0: [time(9, 24), time(10, 10), time(11, 26), time(12, 42)],  # Monday
-    1: [time(9, 55), time(10, 41), time(11, 57), time(12, 13)],  # Tuesday
-    2: [time(9, 30), time(10, 17), time(11, 32), time(12, 41)],  # Wednesday
-    3: [time(9, 38), time(10, 52)],  # Thursday
+    0: [time(11, 24), time(18, 17)],  # Monday
+    1: [time(11, 37), time(18, 23)],  # Tuesday
+    2: [time(11, 19), time(18, 28)],  # Wednesday
+    3: [time(11, 34), time(18, 19)],  # Thursday
+    4: [time(11, 23), time(18, 17)],  # Friday
+    5: [time(11, 19), time(18, 28)],  # Saturday
+    6: [time(11, 34), time(18, 23)],  # Sunday
 }
 
 

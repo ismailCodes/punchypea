@@ -12,10 +12,12 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.calendar.models import PostingSlot, Queue, QueueEntry, RecurrenceRule
 from apps.calendar.services import (
+    DEFAULT_POSTING_SLOTS,
     QueueFullError,
     _next_slot_datetimes,
     add_post_next_available,
     add_to_queue,
+    create_default_queue_and_slots,
     prioritize,
     remove_from_queue,
     reorder_queue,
@@ -57,6 +59,30 @@ class PostingSlotModelTest(TestCase):
         slot = PostingSlot()
         slot.day_of_week = 4
         self.assertEqual(slot.day_name, "Friday")
+
+    def test_default_posting_slots_7day_non_round_minutes(self):
+        """DEFAULT_POSTING_SLOTS covers all 7 days with non-round minutes (minute % 5 != 0)."""
+        self.assertEqual(set(DEFAULT_POSTING_SLOTS.keys()), set(range(7)))
+        for day, times in DEFAULT_POSTING_SLOTS.items():
+            self.assertTrue(times, f"Day {day} has no default slots")
+            for slot_time in times:
+                self.assertNotEqual(slot_time.minute % 5, 0, f"Round minute in day {day}: {slot_time}")
+
+        org = Organization.objects.create(name="Slot Org")
+        workspace = Workspace.objects.create(organization=org, name="Slot WS", timezone="America/New_York")
+        account = SocialAccount.objects.create(
+            workspace=workspace,
+            platform="youtube",
+            account_platform_id="yt-default-slots",
+            account_name="YT Slots",
+            connection_status=SocialAccount.ConnectionStatus.CONNECTED,
+        )
+        create_default_queue_and_slots(account)
+        created_slots = list(PostingSlot.objects.filter(social_account=account))
+        expected_count = sum(len(times) for times in DEFAULT_POSTING_SLOTS.values())
+        self.assertEqual(len(created_slots), expected_count)
+        self.assertEqual({s.day_of_week for s in created_slots}, set(range(7)))
+        self.assertTrue(all(s.time.minute % 5 != 0 for s in created_slots))
 
 
 class PostingSlotCrossWorkspaceTests(TestCase):
