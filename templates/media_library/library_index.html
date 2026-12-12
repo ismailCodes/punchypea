@@ -226,6 +226,13 @@
         </button>
       </div>
 
+      <!-- Drive Indexer -->
+      <a href="{% url 'media_library:drive_indexer' workspace_id=workspace.id %}"
+         class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-semibold text-stone-700 bg-white border border-stone-200 rounded-full hover:bg-stone-50 hover:border-stone-300 transition-all duration-150">
+        <svg class="w-4 h-4 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-5.2-5.2M11 18a7 7 0 100-14 7 7 0 000 14z"/></svg>
+        Drive Indexer
+      </a>
+
       <!-- Upload button -->
       <button @click="$refs.fileInput.click()"
               class="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 rounded-full hover:bg-indigo-100 hover:border-indigo-300 active:bg-indigo-100 transition-all duration-150 cursor-pointer">

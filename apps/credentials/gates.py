@@ -65,6 +65,13 @@ FEATURE_REQUIREMENTS: dict[str, dict[str, Any]] = {
         "free_fallback": None,
         "description": "Discover trending non-original short-form audio tracks across your target regions and niches.",
     },
+    "drive_footage_indexer": {
+        "label": "Drive Footage Visual Indexer",
+        "required_any": ["footage_indexer"],
+        "preferred": "footage_indexer",
+        "free_fallback": None,
+        "description": "Select Google Drive folders, index footage with SigLIP 2 into Firebase Spark Free Tier, and search/import clips.",
+    },
 }
 
 

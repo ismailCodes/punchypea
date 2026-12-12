@@ -195,6 +195,36 @@ EXTERNAL_INTEGRATIONS: dict[str, IntegrationSpec] = {
         unlocks=("Composer Stock Photos", "Visual Canvas Shot Studio"),
         env_vars={"access_key": "UNSPLASH_ACCESS_KEY"},
     ),
+    "footage_indexer": IntegrationSpec(
+        slug="footage_indexer",
+        name="Drive Footage Visual Indexer",
+        category="Media & Footage Search",
+        description="Connect your self-hosted SigLIP 2 Google Drive Footage Indexer sidecar (backed by Firebase Spark Free Tier) for natural-language Drive search and import.",
+        fields=(
+            IntegrationFieldSpec(
+                name="base_url",
+                label="Indexer Sidecar URL",
+                field_type="text",
+                required=True,
+                secret=False,
+                placeholder="http://host.docker.internal:8765",
+                help_text="URL where `bin/footage-index serve` is running (use http://host.docker.internal:8765 from Docker).",
+            ),
+            IntegrationFieldSpec(
+                name="api_token",
+                label="Bearer Token (optional)",
+                field_type="password",
+                required=False,
+                secret=True,
+                placeholder="Optional FOOTAGE_INDEXER_TOKEN",
+            ),
+        ),
+        unlocks=("Drive Footage Visual Indexer", "Visual Drive Search (Media Library & MCP)"),
+        env_vars={
+            "base_url": "FOOTAGE_INDEXER_URL",
+            "api_token": "FOOTAGE_INDEXER_TOKEN",
+        },
+    ),
 }
 
 

@@ -187,6 +187,7 @@ class ExternalIntegration(models.Model):
         TIKTOK_RESEARCH = "tiktok_research", "TikTok Short-Form Research"
         GOOGLE_SEARCH_CONSOLE = "google_search_console", "Google Search Console"
         UNSPLASH = "unsplash", "Unsplash API"
+        FOOTAGE_INDEXER = "footage_indexer", "Drive Footage Visual Indexer"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     organization = models.ForeignKey(

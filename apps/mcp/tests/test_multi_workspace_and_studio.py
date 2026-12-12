@@ -195,7 +195,7 @@ class TestMcpProtocolSurface:
         st, tools_body = _mcp(c, "tools/list")
         assert st == 200
         tools = tools_body["result"]["tools"]
-        assert len(tools) == 58
+        assert len(tools) == 61
         for t in tools:
             ann = t["annotations"]
             assert {"title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"} <= set(ann)

@@ -84,6 +84,9 @@ def test_integration_connection(provider: str, credentials: dict[str, Any] | Non
     if provider == "google_search_console":
         return _test_gsc(creds)
 
+    if provider == "footage_indexer":
+        return _test_footage_indexer(creds)
+
     return False, f"Unknown provider: {provider}"
 
 
@@ -169,3 +172,25 @@ def _test_gsc(creds: dict[str, Any]) -> tuple[bool, str]:
     if missing:
         return False, f"Service account JSON is missing: {', '.join(missing)}."
     return True, f"Valid service account JSON for {site_url}."
+
+
+def _test_footage_indexer(creds: dict[str, Any]) -> tuple[bool, str]:
+    base_url = str(creds.get("base_url") or "").strip().rstrip("/")
+    api_token = str(creds.get("api_token") or "").strip()
+    if not (base_url.startswith("http://") or base_url.startswith("https://")):
+        return False, "Indexer Sidecar URL must start with http:// or https://."
+    headers = {"Authorization": f"Bearer {api_token}"} if api_token else {}
+    try:
+        resp = httpx.get(f"{base_url}/api/status", headers=headers, timeout=TIMEOUT_SECONDS)
+    except httpx.RequestError as exc:
+        return False, f"Network error reaching Footage Indexer: {exc}"
+    if resp.status_code == 200:
+        try:
+            data = resp.json()
+            backend = data.get("backend", "unknown")
+            clips = data.get("clip_count", 0)
+            frames = data.get("frame_count", 0)
+            return True, f"Connected ({backend}, {clips} clips, {frames} frames)."
+        except (ValueError, TypeError):
+            return True, "Connected to Footage Indexer."
+    return False, f"Footage Indexer rejected request: {_error_detail(resp)}"

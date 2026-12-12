@@ -1421,4 +1421,10 @@ register_tool(
 
 
 # Register domain tool packs at import time.
-from apps.mcp import handlers_boards, handlers_composer, handlers_ops, handlers_workspaces  # noqa: E402, F401
+from apps.mcp import (  # noqa: E402, F401
+    handlers_boards,
+    handlers_composer,
+    handlers_footage,
+    handlers_ops,
+    handlers_workspaces,
+)
