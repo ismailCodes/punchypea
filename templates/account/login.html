@@ -60,6 +60,14 @@
             {% csrf_token %}
             {{ redirect_field }}
 
+            {% if form.non_field_errors %}
+            <div class="mb-4 space-y-2">
+                {% for error in form.non_field_errors %}
+                <div class="alert-error">{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
             {% for field in form %}
             {% if field.field.widget.input_type == "checkbox" %}
             <div class="mb-4">
