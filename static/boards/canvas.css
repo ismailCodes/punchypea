@@ -1,29 +1,72 @@
 /* PunchyPea Visual Canvas & Shot Inspiration Studio */
 
+:root {
+  --pp-topbar-h: 52px;
+}
+
+body.pp-canvas-fullscreen {
+  --pp-topbar-h: 52px;
+  overflow: hidden;
+}
+
+body.pp-canvas-fullscreen > .flex {
+  height: 100vh;
+  height: 100dvh;
+}
+
+body.pp-canvas-fullscreen .pp-canvas-sidebar-backdrop {
+  top: var(--pp-topbar-h);
+}
+
+body.pp-canvas-fullscreen .pp-app-sidebar {
+  position: fixed !important;
+  top: var(--pp-topbar-h);
+  bottom: 0;
+  left: 0;
+  z-index: 56 !important;
+  translate: none !important;
+  transform: translateX(-100%) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  transition: transform 200ms ease !important;
+}
+
+body.pp-canvas-fullscreen .pp-app-sidebar.pp-canvas-sidebar-open {
+  translate: none !important;
+  transform: translateX(0) !important;
+}
+
 .pp-canvas-shell {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-height: 580px;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding-top: var(--pp-topbar-h);
   background: var(--surface-page, #f4f4f4);
-  border: 1px solid var(--border, #e6e6e3);
-  border-radius: 18px;
+  border: none;
+  border-radius: 0;
   position: relative;
   overflow: hidden;
   user-select: none;
 }
 
 .pp-canvas-topbar {
-  min-height: 54px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: var(--pp-topbar-h);
+  min-height: var(--pp-topbar-h);
   background: var(--surface-0, #ffffff);
   border-bottom: 1px solid var(--border, #e6e6e3);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 16px;
-  gap: 10px;
-  flex-wrap: wrap;
-  z-index: 30;
+  padding: 0 12px;
+  gap: 8px;
+  flex-wrap: nowrap;
+  z-index: 60;
   flex-shrink: 0;
 }
 
@@ -37,7 +80,7 @@
 
 /* Left Vertical Tool Rail */
 .pp-tool-rail {
-  width: 74px;
+  width: 68px;
   background: var(--surface-0, #ffffff);
   border-right: 1px solid var(--border, #e6e6e3);
   display: flex;
@@ -47,7 +90,21 @@
   gap: 4px;
   z-index: 25;
   overflow-y: auto;
+  touch-action: pan-y;
   flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  .pp-tool-rail {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    max-height: calc(100% - 88px);
+    border-radius: 14px;
+    border: 1px solid var(--border, #e6e6e3);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+    z-index: 32;
+  }
 }
 
 .pp-tool-btn {
@@ -90,6 +147,9 @@
   background-image: radial-gradient(circle, #d4d4ce 1.15px, transparent 1.15px);
   background-size: 24px 24px;
   cursor: default;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
 }
 
 .pp-canvas-viewport.panning,
@@ -254,29 +314,65 @@
   opacity: 0.9;
 }
 
-/* Zoom controls pill */
+/* Thumb-Close Zoom & Pan Utility Dock */
 .pp-zoom-pill {
-  position: absolute;
-  bottom: 16px;
-  left: 16px;
-  z-index: 25;
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  max-width: calc(100vw - 20px);
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border, #e6e6e3);
   border-radius: 9999px;
-  padding: 3px 6px;
-  box-shadow: var(--shadow-sm);
+  padding: 4px 6px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+
+.pp-dock-btn {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.pp-dock-sep {
+  width: 1px;
+  height: 22px;
+  background: var(--border, #e6e6e3);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .pp-zoom-pill {
+    bottom: 18px;
+    right: 18px;
+    left: auto;
+    transform: none;
+    padding: 3px 6px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .pp-dock-btn {
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+
+.pp-canvas-toast {
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Unsorted floating tray */
 .pp-unsorted-drawer {
   position: absolute;
-  top: 12px;
-  right: 16px;
+  top: 10px;
+  right: 12px;
   width: 280px;
+  max-width: calc(100vw - 24px);
   max-height: calc(100% - 24px);
   background: #ffffff;
   border: 1px solid var(--border, #e6e6e3);
@@ -287,6 +383,7 @@
   flex-direction: column;
   overflow: hidden;
   overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 /* Slide-over Shot Inspiration Drawer */
@@ -305,4 +402,5 @@
   flex-direction: column;
   overflow: hidden;
   overscroll-behavior: contain;
+  touch-action: pan-y;
 }

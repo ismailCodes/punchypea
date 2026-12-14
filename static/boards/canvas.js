@@ -26,6 +26,11 @@
     const videoAssets = readJsonScript("pp-board-video-assets", []);
     const canEdit = Boolean(readJsonScript("pp-board-can-edit", false));
     const vp = (initial.board && initial.board.viewport) || {};
+    const isTouchPrimary =
+      typeof window !== "undefined" &&
+      ((window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+        "ontouchstart" in window ||
+        (navigator.maxTouchPoints || 0) > 0);
 
     return {
       board: initial.board || { title: "Board" },
@@ -43,11 +48,16 @@
         y: typeof vp.y === "number" ? vp.y : 0,
         zoom: typeof vp.zoom === "number" ? vp.zoom : 1.0,
       },
-      panMode: false,
+      panMode: isTouchPrimary,
       spaceHeld: false,
       isPanning: false,
       panOrigin: null,
       _vpSaveTimer: null,
+      toolRailOpen: typeof window !== "undefined" ? window.innerWidth >= 768 : true,
+      appSidebarOpen: false,
+      _touchState: null,
+      _suppressClickUntil: 0,
+      _touchCleanup: null,
 
       selectedId: null,
       connectMode: false,
@@ -108,7 +118,25 @@
 
       init() {
         this.runShotSearch();
-        this.$nextTick(() => this.syncEdgesSvg());
+        this.$nextTick(() => {
+          this.syncEdgesSvg();
+          this._bindTouchHandlers();
+        });
+      },
+
+      destroy() {
+        if (typeof this._touchCleanup === "function") {
+          this._touchCleanup();
+          this._touchCleanup = null;
+        }
+      },
+
+      toggleAppSidebar() {
+        window.dispatchEvent(new CustomEvent("pp-toggle-canvas-sidebar"));
+      },
+
+      toggleToolRail() {
+        this.toolRailOpen = !this.toolRailOpen;
       },
 
       syncEdgesSvg() {
@@ -300,7 +328,7 @@
 
       zoomBy(delta, centerClientX, centerClientY) {
         const oldZoom = this.viewport.zoom || 1;
-        const newZoom = Math.max(0.35, Math.min(1.8, +(oldZoom + delta).toFixed(2)));
+        const newZoom = Math.max(0.2, Math.min(2.0, +(oldZoom + delta).toFixed(2)));
         if (newZoom === oldZoom) return;
         const rect = this.$refs.viewport ? this.$refs.viewport.getBoundingClientRect() : { left: 0, top: 0, width: 900, height: 600 };
         const px = (centerClientX !== undefined ? centerClientX : rect.left + rect.width / 2) - rect.left;
@@ -316,6 +344,288 @@
       resetView() {
         this.viewport = { x: 0, y: 0, zoom: 1.0 };
         this.scheduleViewportSave();
+      },
+
+      resetZoom() {
+        const oldZoom = this.viewport.zoom || 1;
+        if (Math.abs(oldZoom - 1) > 0.01) {
+          const rect = this.$refs.viewport ? this.$refs.viewport.getBoundingClientRect() : { left: 0, top: 0, width: 900, height: 600 };
+          const px = rect.width / 2;
+          const py = rect.height / 2;
+          const worldX = (px - this.viewport.x) / oldZoom;
+          const worldY = (py - this.viewport.y) / oldZoom;
+          this.viewport.zoom = 1.0;
+          this.viewport.x = Math.round(px - worldX);
+          this.viewport.y = Math.round(py - worldY);
+          this.scheduleViewportSave();
+        } else {
+          this.fitToScreen();
+        }
+      },
+
+      fitToScreen() {
+        const rootItems = this.rootCanvasItems;
+        if (!rootItems.length) {
+          this.resetView();
+          return;
+        }
+        const rect = this.$refs.viewport
+          ? this.$refs.viewport.getBoundingClientRect()
+          : { width: 900, height: 600 };
+        const heightsById = {};
+        if (this.$refs.viewport) {
+          const cardEls = this.$refs.viewport.querySelectorAll("[data-item-id]");
+          for (let i = 0; i < cardEls.length; i++) {
+            const id = cardEls[i].getAttribute("data-item-id");
+            if (id && cardEls[i].offsetHeight) {
+              heightsById[id] = cardEls[i].offsetHeight;
+            }
+          }
+        }
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (let i = 0; i < rootItems.length; i++) {
+          const item = rootItems[i];
+          const x = item.x || 0;
+          const y = item.y || 0;
+          const w = item.width || 280;
+          const h = heightsById[item.id] || (item.kind === "column" ? 420 : item.height || 200);
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x + w > maxX) maxX = x + w;
+          if (y + h > maxY) maxY = y + h;
+        }
+        const boxW = Math.max(100, maxX - minX);
+        const boxH = Math.max(100, maxY - minY);
+        const availW = Math.max(120, rect.width - 48);
+        const availH = Math.max(120, rect.height - 96);
+        const zoom = Math.max(0.2, Math.min(1.15, +Math.min(availW / boxW, availH / boxH).toFixed(2)));
+        const cx = minX + boxW / 2;
+        const cy = minY + boxH / 2;
+        const usableCenterY = 24 + availH / 2;
+        this.viewport.zoom = zoom;
+        this.viewport.x = Math.round(rect.width / 2 - cx * zoom);
+        this.viewport.y = Math.round(usableCenterY - cy * zoom);
+        this.scheduleViewportSave();
+      },
+
+      _bindTouchHandlers() {
+        if (typeof this._touchCleanup === "function") {
+          this._touchCleanup();
+          this._touchCleanup = null;
+        }
+        const vp = this.$refs && this.$refs.viewport;
+        if (!vp) return;
+
+        const isIgnoredTarget = (target) => {
+          if (!target) return true;
+          if (target.closest && target.closest(".pp-zoom-pill, .pp-unsorted-drawer, .pp-shot-drawer, .pp-tool-rail")) {
+            return true;
+          }
+          const tag = target.tagName;
+          return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "OPTION";
+        };
+
+        const startPinch = (t1, t2) => {
+          if (this._touchState && this._touchState.mode === "card-drag" && this._touchState.item && !this._touchState.moved) {
+            this._touchState.item.x = this._touchState.origX;
+            this._touchState.item.y = this._touchState.origY;
+          }
+          const rect = vp.getBoundingClientRect();
+          const startDist = Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+          const midPx = (t1.clientX + t2.clientX) / 2 - rect.left;
+          const midPy = (t1.clientY + t2.clientY) / 2 - rect.top;
+          const startZoom = this.viewport.zoom || 1;
+          this._touchState = {
+            mode: "pinch",
+            startDist: startDist,
+            startZoom: startZoom,
+            worldMidX: (midPx - this.viewport.x) / startZoom,
+            worldMidY: (midPy - this.viewport.y) / startZoom,
+            moved: true,
+          };
+          this.isPanning = false;
+        };
+
+        const onTouchStart = (e) => {
+          if (isIgnoredTarget(e.target)) return;
+          if (e.touches.length === 2) {
+            e.preventDefault();
+            startPinch(e.touches[0], e.touches[1]);
+            return;
+          }
+          if (e.touches.length !== 1) return;
+          const touch = e.touches[0];
+
+          const resizeEl = !this.panMode && this.canEdit && e.target.closest ? e.target.closest(".pp-resize-handle") : null;
+          if (resizeEl) {
+            const cardEl = resizeEl.closest("[data-item-id]");
+            const item = cardEl ? this.items.find((i) => i.id === cardEl.getAttribute("data-item-id")) : null;
+            if (item) {
+              this._touchState = {
+                mode: "card-resize",
+                item: item,
+                startX: touch.clientX,
+                origW: item.width || 280,
+                moved: false,
+              };
+              return;
+            }
+          }
+
+          const headerEl =
+            !this.panMode && this.canEdit && !this.connectMode && e.target.closest ? e.target.closest(".pp-card-header") : null;
+          if (headerEl && !(e.target.closest && e.target.closest("button, a, input, textarea, select"))) {
+            const cardEl = headerEl.closest("[data-item-id]");
+            const item = cardEl ? this.items.find((i) => i.id === cardEl.getAttribute("data-item-id")) : null;
+            if (item) {
+              this.selectedId = item.id;
+              this._touchState = {
+                mode: "card-drag",
+                item: item,
+                startX: touch.clientX,
+                startY: touch.clientY,
+                origX: item.x,
+                origY: item.y,
+                moved: false,
+              };
+              return;
+            }
+          }
+
+          if (e.target === vp || (e.target.classList && e.target.classList.contains("pp-canvas-stage"))) {
+            this.selectedId = null;
+          }
+          this._touchState = {
+            mode: "pan",
+            startX: touch.clientX,
+            startY: touch.clientY,
+            origX: this.viewport.x,
+            origY: this.viewport.y,
+            moved: false,
+          };
+        };
+
+        const onTouchMove = (e) => {
+          if (e.touches.length === 2) {
+            if (isIgnoredTarget(e.target) && !this._touchState) return;
+            if (!this._touchState || this._touchState.mode !== "pinch") {
+              startPinch(e.touches[0], e.touches[1]);
+            }
+            e.preventDefault();
+            const st = this._touchState;
+            const t1 = e.touches[0];
+            const t2 = e.touches[1];
+            const rect = vp.getBoundingClientRect();
+            const curDist = Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+            const nextZoom = Math.max(0.2, Math.min(2.0, +(st.startZoom * (curDist / st.startDist)).toFixed(3)));
+            const midPx = (t1.clientX + t2.clientX) / 2 - rect.left;
+            const midPy = (t1.clientY + t2.clientY) / 2 - rect.top;
+            this.viewport.zoom = nextZoom;
+            this.viewport.x = Math.round(midPx - st.worldMidX * nextZoom);
+            this.viewport.y = Math.round(midPy - st.worldMidY * nextZoom);
+            return;
+          }
+
+          if (e.touches.length !== 1 || !this._touchState) return;
+          const touch = e.touches[0];
+          const st = this._touchState;
+
+          if (st.mode === "pan") {
+            const dx = touch.clientX - st.startX;
+            const dy = touch.clientY - st.startY;
+            if (!st.moved && Math.hypot(dx, dy) > 6) {
+              st.moved = true;
+              this.isPanning = true;
+            }
+            if (st.moved) {
+              e.preventDefault();
+              this.viewport.x = Math.round(st.origX + dx);
+              this.viewport.y = Math.round(st.origY + dy);
+            }
+          } else if (st.mode === "card-drag") {
+            const dxScreen = touch.clientX - st.startX;
+            const dyScreen = touch.clientY - st.startY;
+            if (!st.moved && Math.hypot(dxScreen, dyScreen) > 6) {
+              st.moved = true;
+            }
+            if (st.moved) {
+              e.preventDefault();
+              const zoom = this.viewport.zoom || 1;
+              st.item.x = Math.max(10, Math.round(st.origX + dxScreen / zoom));
+              st.item.y = Math.max(10, Math.round(st.origY + dyScreen / zoom));
+              this.syncEdgesSvg();
+            }
+          } else if (st.mode === "card-resize") {
+            const dxScreen = touch.clientX - st.startX;
+            if (!st.moved && Math.abs(dxScreen) > 4) {
+              st.moved = true;
+            }
+            if (st.moved) {
+              e.preventDefault();
+              const zoom = this.viewport.zoom || 1;
+              st.item.width = Math.max(200, Math.min(720, Math.round(st.origW + dxScreen / zoom)));
+            }
+          }
+        };
+
+        const onTouchEnd = (e) => {
+          if (!this._touchState) return;
+          if (e.touches.length === 1 && this._touchState.mode === "pinch") {
+            this._suppressClickUntil = Date.now() + 280;
+            this.scheduleViewportSave();
+            const remaining = e.touches[0];
+            this._touchState = {
+              mode: "pan",
+              startX: remaining.clientX,
+              startY: remaining.clientY,
+              origX: this.viewport.x,
+              origY: this.viewport.y,
+              moved: true,
+            };
+            this.isPanning = true;
+            return;
+          }
+          if (e.touches.length > 0) return;
+
+          const st = this._touchState;
+          this._touchState = null;
+          this.isPanning = false;
+          if (!st.moved) return;
+
+          this._suppressClickUntil = Date.now() + 280;
+          if (st.mode === "pan" || st.mode === "pinch") {
+            this.scheduleViewportSave();
+          } else if (st.mode === "card-drag") {
+            const touch = (e.changedTouches && e.changedTouches[0]) || { clientX: st.startX, clientY: st.startY };
+            this._commitCardDrag(st.item, touch.clientX, touch.clientY, st.origX, st.origY);
+          } else if (st.mode === "card-resize") {
+            this.patchItem(st.item, { width: st.item.width });
+          }
+        };
+
+        const onClickCapture = (e) => {
+          if (Date.now() < this._suppressClickUntil && !isIgnoredTarget(e.target)) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        };
+
+        vp.addEventListener("touchstart", onTouchStart, { passive: false });
+        vp.addEventListener("touchmove", onTouchMove, { passive: false });
+        vp.addEventListener("touchend", onTouchEnd, { passive: false });
+        vp.addEventListener("touchcancel", onTouchEnd, { passive: false });
+        vp.addEventListener("click", onClickCapture, true);
+
+        this._touchCleanup = () => {
+          vp.removeEventListener("touchstart", onTouchStart);
+          vp.removeEventListener("touchmove", onTouchMove);
+          vp.removeEventListener("touchend", onTouchEnd);
+          vp.removeEventListener("touchcancel", onTouchEnd);
+          vp.removeEventListener("click", onClickCapture, true);
+        };
       },
 
       onViewportWheel(e) {
@@ -364,6 +674,7 @@
         const tag = (e.target && e.target.tagName) || "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         if (e.code === "Space") {
+          e.preventDefault();
           this.spaceHeld = true;
         } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
           e.preventDefault();
@@ -372,6 +683,12 @@
           this.connectMode = false;
           this.connectSourceId = null;
           this.editingItem = null;
+        }
+      },
+
+      handleKeyup(e) {
+        if (e.code === "Space") {
+          this.spaceHeld = false;
         }
       },
 
@@ -505,16 +822,24 @@
           this.undoStack.push({ type: "create", item: JSON.parse(JSON.stringify(data.item)) });
           if (this.undoStack.length > 25) this.undoStack.shift();
           this.selectedId = data.item.id;
+          if (typeof window !== "undefined" && window.innerWidth < 768) {
+            this.toolRailOpen = false;
+          }
         } catch (err) {
           this.showToast(err.message);
         }
       },
 
-      onCardMouseDown(_e, item) {
+      onCardMouseDown(e, item) {
+        if (this.panMode || this.spaceHeld || e.button === 1) {
+          return;
+        }
+        e.stopPropagation();
         this.selectedId = item.id;
       },
 
       async onCardClick(item) {
+        if (Date.now() < this._suppressClickUntil) return;
         if (!this.connectMode || !this.canEdit) return;
         if (!this.connectSourceId) {
           this.connectSourceId = item.id;
@@ -560,8 +885,32 @@
         }
       },
 
+      async _commitCardDrag(item, clientX, clientY, origX, origY) {
+        if (item.kind !== "column") {
+          const pt = this.clientToCanvas(clientX, clientY);
+          const targetCol = this.items.find(
+            (c) =>
+              c.kind === "column" &&
+              c.id !== item.id &&
+              !c.is_unsorted &&
+              pt.x >= c.x &&
+              pt.x <= c.x + (c.width || 300) &&
+              pt.y >= c.y &&
+              pt.y <= c.y + Math.max(c.height || 300, 320)
+          );
+          if (targetCol) {
+            await this.patchItem(item, { parent_column_id: targetCol.id });
+            return;
+          }
+        }
+
+        this.undoStack.push({ type: "move", id: item.id, prevX: origX, prevY: origY });
+        if (this.undoStack.length > 25) this.undoStack.shift();
+        await this.patchItem(item, { x: item.x, y: item.y });
+      },
+
       startCardDrag(e, item) {
-        if (!this.canEdit || this.connectMode) return;
+        if (!this.canEdit || this.connectMode || this.panMode || this.spaceHeld) return;
         if (e.button !== 0) return;
         e.preventDefault();
         const startX = e.clientX;
@@ -584,29 +933,7 @@
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
           if (!moved) return;
-
-          // Check if dropped over a column container
-          if (item.kind !== "column") {
-            const pt = this.clientToCanvas(ev.clientX, ev.clientY);
-            const targetCol = this.items.find(
-              (c) =>
-                c.kind === "column" &&
-                c.id !== item.id &&
-                !c.is_unsorted &&
-                pt.x >= c.x &&
-                pt.x <= c.x + (c.width || 300) &&
-                pt.y >= c.y &&
-                pt.y <= c.y + Math.max(c.height || 300, 320)
-            );
-            if (targetCol) {
-              await this.patchItem(item, { parent_column_id: targetCol.id });
-              return;
-            }
-          }
-
-          this.undoStack.push({ type: "move", id: item.id, prevX: origX, prevY: origY });
-          if (this.undoStack.length > 25) this.undoStack.shift();
-          await this.patchItem(item, { x: item.x, y: item.y });
+          await this._commitCardDrag(item, ev.clientX, ev.clientY, origX, origY);
         };
 
         window.addEventListener("mousemove", onMove);
