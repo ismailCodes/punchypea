@@ -276,8 +276,10 @@ def _env_credentials_for(provider: str) -> dict[str, str]:
         return {}
     creds: dict[str, str] = {}
     for field_name, env_name in spec.env_vars.items():
+        # Respect explicit settings values (including "" via override_settings/test.py)
+        # and only fall back to os.environ when the setting attribute is unset.
         raw = getattr(settings, env_name, None)
-        if raw in (None, ""):
+        if raw is None:
             raw = os.environ.get(env_name, "")
         text = str(raw or "").strip()
         if text:

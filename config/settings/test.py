@@ -49,6 +49,19 @@ SERVE_MEDIA = True
 CUSTOM_SIGNUP_URL = ""
 SIGNUP_MODE = "open"
 
+# Pinned so host shell integration keys never leak into integration/workflow tests.
+YOUTUBE_DATA_API_KEY = ""
+BYOK_LLM_PROVIDER = ""
+BYOK_LLM_API_KEY = ""
+BYOK_LLM_MODEL = ""
+TIKTOK_RESEARCH_PROVIDER = ""
+TIKTOK_RESEARCH_API_KEY = ""
+GSC_SITE_URL = ""
+GSC_CREDENTIALS_JSON = ""
+UNSPLASH_ACCESS_KEY = ""
+FOOTAGE_INDEXER_URL = ""
+FOOTAGE_INDEXER_TOKEN = ""
+
 # Use simple static files storage in tests (no manifest/collectstatic needed)
 STORAGES["staticfiles"] = {  # noqa: F405
     "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",

@@ -87,6 +87,15 @@ class ExternalIntegrationModelAndResolutionTests(TestCase):
             self.assertEqual(status["source"], "env")
             self.assertEqual(resolve_integration_credentials(self.org, "youtube_data"), {"api_key": "env-yt-key"})
 
+        with (
+            patch.dict("os.environ", {"YOUTUBE_DATA_API_KEY": "shell-leak-key"}),
+            override_settings(YOUTUBE_DATA_API_KEY=""),
+        ):
+            status = resolve_integration_status(self.org, "youtube_data")
+            self.assertTrue(status["configured"])
+            self.assertEqual(status["source"], "ui")
+            self.assertEqual(resolve_integration_credentials(self.org, "youtube_data"), {"api_key": "ui-yt-key"})
+
     @override_settings(UNSPLASH_ACCESS_KEY="")
     @patch("apps.boards.providers.unsplash.httpx.get")
     def test_unsplash_provider_resolves_org_integration(self, mock_get):
