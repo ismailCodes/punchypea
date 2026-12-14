@@ -60,7 +60,7 @@ Implemented JSON-RPC 2.0 methods (`apps/mcp/transport.py` & `protocol.py`):
 
 ---
 
-## Complete Catalog of All 58 MCP Tools
+## Complete Catalog of All 61 MCP Tools
 
 Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotentHint`, **OW** = `openWorldHint`.
 
@@ -124,7 +124,7 @@ Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotent
 | `schedule_draft` | `W`, `OW` | `create_posts`, `publish_directly` + allowlist | Transition an existing draft to `scheduled` at a UTC timestamp. |
 | `cancel_post` | `W` | `create_posts` | Cancel a scheduled post back to `draft`. |
 
-### Media Library (`5` tools)
+### Media Library & Drive Footage Indexer (`8` tools)
 
 | Tool | Flags | Required Permission | Purpose |
 |---|---|---|---|
@@ -133,6 +133,9 @@ Legend: **RO** = `readOnlyHint`, **D** = `destructiveHint`, **Id** = `idempotent
 | `upload_media` | `W` | `upload_media` | Upload small media (`<= 1 MB` raw / `~1.3 MB` base64) directly. |
 | `request_media_upload` | `W` | `upload_media` | Step 1 for large media (`> 1 MB`): obtain short-lived presigned upload POST. |
 | `finalize_media_upload` | `W`, `Id` | `upload_media` | Step 2: validate MIME magic bytes & quota, register `MediaAsset`. |
+| `get_drive_indexer_status` | `RO`, `Id` | Live membership | Check the Drive Footage Visual Indexer sidecar backend, indexed counts, folders, and Spark quota. |
+| `search_drive_footage` | `RO`, `Id` | Live membership | Search indexed Google Drive video clips by visual scene, object, or mood using SigLIP 2 embeddings. |
+| `import_drive_clip_to_media` | `W`, `OW` | `upload_media` | Download a matched Drive clip via the Footage Indexer sidecar into the workspace Media Library. |
 
 ### Calendar & Queues (`4` tools)
 

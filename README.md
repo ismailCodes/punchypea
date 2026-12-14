@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <strong>Self-hosted pre-production canvas, social publishing studio, analytics, unified inbox, and 58-tool MCP server.</strong>
+  <strong>Self-hosted pre-production canvas, social publishing studio, analytics, unified inbox, and 61-tool MCP server.</strong>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-16a34a.svg" alt="License: AGPL-3.0"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-1f1f1f.svg" alt="Python 3.12+"></a>
   <a href="https://www.djangoproject.com/"><img src="https://img.shields.io/badge/Django-5.x-1f1f1f.svg" alt="Django 5.x"></a>
-  <a href="https://punchypea.doublebr.me/docs/guide/mcp-and-ai-studio"><img src="https://img.shields.io/badge/MCP-2025--03--26%20(58%20Tools)-166534.svg" alt="MCP 2025-03-26 (58 Tools)"></a>
+  <a href="https://punchypea.doublebr.me/docs/guide/mcp-and-ai-studio"><img src="https://img.shields.io/badge/MCP-2025--03--26%20(61%20Tools)-166534.svg" alt="MCP 2025-03-26 (61 Tools)"></a>
 </p>
 
 <p align="center">
@@ -38,7 +38,7 @@ Full step-by-step creator walkthroughs with desktop &amp; mobile screenshots liv
 | Visual Canvas &amp; Shot Inspiration | Multi-Workspace MCP &amp; AI Studio |
 |---|---|
 | ![PunchyPea Visual Canvas](docs-site/public/images/desktop/canvas-board.png) | ![PunchyPea MCP &amp; AI Studio](docs-site/public/images/desktop/mcp-studio.png) |
-| **2D Dot-Grid Pre-Production:** Columns, checklists, sub-boards, SVG connectors, FilmGrab/Open Deck/ShotDeck handoff, and 1-click Shot Clipper into your Media Library. | **MCP & AI Studio:** 58 annotated MCP tools, 3+6 resources, 5 prompts, OAuth 2.1 PKCE, multi-workspace keys, 1-click Claude/Cursor/Codex/Antigravity configs. |
+| **2D Dot-Grid Pre-Production:** Columns, checklists, sub-boards, SVG connectors, FilmGrab/Open Deck/ShotDeck handoff, and 1-click Shot Clipper into your Media Library. | **MCP & AI Studio:** 61 annotated MCP tools, 3+6 resources, 5 prompts, OAuth 2.1 PKCE, multi-workspace keys, 1-click Claude/Cursor/Codex/Antigravity configs. |
 
 | Cross-Channel Analytics (`7D` / `30D` / `90D`) | Visual Calendar &amp; Multi-Platform Publishing |
 |---|---|
@@ -48,7 +48,7 @@ Full step-by-step creator walkthroughs with desktop &amp; mobile screenshots liv
 
 ## About PunchyPea
 
-PunchyPea is an open-source, self-hosted workspace for video creators, agencies, and social media teams. Plan shoots on a 2D visual canvas, track scripts on an Ideas board, review range-streamed video cuts with clients without logins, and publish directly to 11 social platforms (13 connectors). You also get native analytics, a unified inbox, and a 58-tool MCP server for Claude, Cursor, Codex, and Antigravity.
+PunchyPea is an open-source, self-hosted workspace for video creators, agencies, and social media teams. Plan shoots on a 2D visual canvas, track scripts on an Ideas board, review range-streamed video cuts with clients without logins, and publish directly to 11 social platforms (13 connectors). You also get native analytics, a unified inbox, and a 61-tool MCP server for Claude, Cursor, Codex, and Antigravity.
 
 > **New here?** Read the non-technical **[Usage Guide](https://punchypea.doublebr.me/docs/guide/)** on **[punchypea.doublebr.me/docs](https://punchypea.doublebr.me/docs/)**, or jump straight to the **[Docker Quickstart](https://punchypea.doublebr.me/docs/technical/docker-quickstart)** and **[System Requirements](https://punchypea.doublebr.me/docs/technical/requirements)**.
 
@@ -68,10 +68,10 @@ Every feature is included with no per-seat, per-channel, or per-workspace fees. 
 | **Unified social inbox** | Comments, mentions, DMs, and reviews in one feed, with sentiment analysis, assignments, threaded replies, historical backfill, and bulk **Select all** across loaded rows. |
 | **Analytics** | Per-post and channel-level performance from native APIs, KPI cards, 7/30/90-day trend charts, sortable post tables, and native **Weekly Insights** digests (deterministic 7d vs prior 7d rollup + optional BYOK LLM commentary). |
 | **Org Integrations & Workflows** | Grouped **PLAN / PUBLISH / GROW** sidebar, **Workflows Hub** (`/workspace/<id>/automations/`), encrypted org-level BYOK credentials (`/organizations/integrations/` for YouTube Data API, OpenAI/Anthropic/Gemini/OpenRouter, TikTok research, Google Search Console, and Unsplash), disabled-until-configured feature gates, `WF02A` Competitor References, `WF02B` Shot-Angle Extractor, `WF03` Weekly Idea Discovery (with 0-key RSS fallback), `WF04` Video Pacing & Style Brief (0-key BPM/shot cadence + optional Vision AI), and `WF05` Weekly Trending Audio Radar (`/workspace/<id>/audio/`) powered by `StudioWorker`. See [`docs-site/guide/integrations-and-workflows.md`](docs-site/guide/integrations-and-workflows.md). |
-| **Media library** | Org- and workspace-scoped libraries with nested folders, configurable video upload ceiling (`MEDIA_LIBRARY_MAX_VIDEO_SIZE`), auto-generated platform variants, and Unsplash search. |
+| **Media library & Drive Footage Indexer** | Org- and workspace-scoped libraries with nested folders, configurable video upload ceiling (`MEDIA_LIBRARY_MAX_VIDEO_SIZE`), auto-generated platform variants, Unsplash search, and an optional SigLIP 2 **Drive Footage Visual Indexer** (`/workspace/<id>/media/drive-indexer/`) to semantically search and import indexed Google Drive clips. |
 | **Client portal** | Passwordless 30-day magic-link access so clients can approve or reject posts without creating an account. |
 | **Notifications** | In-app, email, and webhook delivery with per-user preferences for every event type. |
-| **Agent API & MCP AI Studio** | Multi-workspace REST API (`/api/v1/`, including `/api/v1/workspaces/` and `?workspace_id=` scoping) and full MCP `2025-03-26` server (`/api/v1/mcp`, with **58 tools**, live **Resources & URI Templates**, **5 Workflow Prompts**) with single, selected, or dynamic all-workspace API keys (including 0-channel workspace-data keys), OAuth 2.1 PKCE, client config generator, interactive Explorer, and read-only Sandbox UI. See [`docs/mcp-and-tools-plan.md`](docs/mcp-and-tools-plan.md). |
+| **Agent API & MCP AI Studio** | Multi-workspace REST API (`/api/v1/`, including `/api/v1/workspaces/` and `?workspace_id=` scoping) and full MCP `2025-03-26` server (`/api/v1/mcp`, with **61 tools**, live **Resources & URI Templates**, **5 Workflow Prompts**) with single, selected, or dynamic all-workspace API keys (including 0-channel workspace-data keys), OAuth 2.1 PKCE, client config generator, interactive Explorer, and read-only Sandbox UI. See [`docs/mcp-and-tools-plan.md`](docs/mcp-and-tools-plan.md). |
 | **White-label & AGPL-3.0** | Centralized brand config (`config/brand.py`), refined Slate/Indigo/Emerald design system, per-workspace logos, and prominent AGPL-3.0 Section 13 source attribution. |
 
 ## Supported Platforms
@@ -844,16 +844,16 @@ Post creation, media uploads, and inbox reply creation accept `idempotency_key` 
 
 For inbox reply creation, reuse the same key and request to replay the original response without creating or sending another reply. A failed create-and-send response is replayed too; retrieve the retained failed reply from the message thread and retry delivery via `/inbox/replies/{reply_id}/send`.
 
-### MCP Studio (`2025-03-26`: 58 Tools, Resources & Prompts)
+### MCP Studio (`2025-03-26`: 61 Tools, Resources & Prompts)
 
 The MCP server lives at `POST {APP_URL}/api/v1/mcp` and speaks JSON-RPC 2.0 over Streamable HTTP (`initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`).
 
 - **Multi-workspace & zero-channel support:** Credentials support `single_workspace`, `selected_workspaces`, and dynamic `all_workspaces` scoping, plus explicit `workspace_only` access for automating Visual Canvas, Ideas, Media, and Calendar on workspaces with `0` connected social accounts. All tools and resources intersect live `WorkspaceMembership.effective_permissions` at runtime.
-- **58 tools with MCP `annotations`:**
+- **61 tools with MCP `annotations`:**
   - **Workspaces (4):** `list_workspaces`, `get_workspace_overview`, `get_cross_workspace_agenda`, `search_workspace_content`
   - **Visual Canvas & Shot Inspiration (15):** `list_board_templates`, `list_boards`, `get_board`, `create_board`, `update_board`, `delete_board`, `create_board_item`, `update_board_item`, `delete_board_item`, `create_board_edge`, `delete_board_edge`, `board_to_idea`, `search_shot_inspiration`, `clip_shot_to_board`, `promote_board_to_post`
   - **Ideas & Draft Editing (9):** `list_idea_groups`, `list_ideas`, `get_idea`, `create_idea`, `update_idea`, `delete_idea`, `idea_to_board`, `convert_idea_to_post`, `update_draft`
-  - **Publishing, Accounts & Media (12):** `list_accounts`, `create_draft`, `schedule_post`, `schedule_draft`, `get_post`, `list_posts`, `cancel_post`, `search_media`, `get_media`, `upload_media`, `request_media_upload`, `finalize_media_upload`
+  - **Publishing, Accounts & Media (15):** `list_accounts`, `create_draft`, `schedule_post`, `schedule_draft`, `get_post`, `list_posts`, `cancel_post`, `search_media`, `get_media`, `upload_media`, `request_media_upload`, `finalize_media_upload`, `get_drive_indexer_status`, `search_drive_footage`, `import_drive_clip_to_media`
   - **Calendar, Queues, Approvals & Intelligence (10):** `get_calendar_agenda`, `create_calendar_event`, `list_queues`, `enqueue_post`, `list_approval_queue`, `submit_post_for_review`, `review_post`, `add_post_comment`, `get_intelligence_status`, `intelligence_analyze`
   - **Analytics & Inbox (8):** `get_account_analytics`, `get_post_analytics`, `list_inbox_messages`, `get_inbox_message`, `create_reply_draft`, `update_reply_draft`, `discard_reply_draft`, `send_reply`
 - **Resources & Workflow Prompts:** Live `punchypea://workspaces`, `punchypea://agenda/cross-workspace`, `punchypea://shot-providers`, and per-workspace resource templates (`/overview`, `/boards/{id}`, `/boards/{id}/markdown`, `/calendar`, `/ideas`, `/intelligence`), plus 5 starter prompts (`plan_video_from_brief`, `weekly_cross_workspace_roundup`, `build_shot_moodboard`, `repurpose_top_post`, `triage_approvals_and_inbox`).
@@ -879,7 +879,7 @@ claude mcp add --transport http punchypea {APP_URL}/api/v1/mcp \
 ## Optional Management Commands & Runtime Config
 
 - **Sync YouTube scheduled go-live times:** `python manage.py sync_youtube_schedule` (safe read-only sync of `privacyStatus` and `publishAt` into `YouTubeSchedule`).
-- **Pre-render 720p approval previews:** `python manage.py make_previews` (transcodes pending-review videos for fast browser previewing and prunes completed ones).
+- **Pre-render 720p approval previews:** `python manage.py make_previews` (transcodes workspace videos into 720p ~2 Mbps H.264/AAC review copies for fast scrubbing and prunes orphaned proxies whose `MediaAsset` has been deleted).
 - **Configurable Kanban column readiness gate:** set `IDEA_GATE_WORKSPACES` and `IDEA_GATE_COLUMN` (plus `IDEA_GATE_REQUIRED_SECTIONS`, `IDEA_GATE_SECTION_ALIASES`, `IDEA_GATE_NO_BLANK_SECTIONS`, `IDEA_GATE_REQUIRED_FIELDS`, and `IDEA_GATE_TEMPLATE_PATH`) to block moves into a target column until required sections/fields are filled.
 
 ---

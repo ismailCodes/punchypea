@@ -1,4 +1,4 @@
-"""Comprehensive verification for Multi-Workspace MCP, 58 Tools, Resources, Prompts, and REST Scoping."""
+"""Comprehensive verification for Multi-Workspace MCP, 61 Tools, Resources, Prompts, and REST Scoping."""
 
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ def _client_for_token(token: str) -> _SecureClient:
 
 
 # ---------------------------------------------------------------------------
-# Protocol: Capabilities, 58 Tools & Annotations, Resources, Prompts
+# Protocol: Capabilities, 61 Tools & Annotations, Resources, Prompts
 # ---------------------------------------------------------------------------
 
 

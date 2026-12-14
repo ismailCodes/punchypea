@@ -13,6 +13,7 @@ Organization owners and admins can manage optional third-party API keys under **
 | **TikTok Short-Form Research** (`tiktok_research`) | `provider` (`tikhub` \| `apify`), `api_key` | Short-Form Competitor Lookup, Weekly Trending Audio Radar |
 | **Google Search Console** (`google_search_console`) | `site_url`, `credentials_json` | Search-Backed Idea Discovery |
 | **Unsplash API** (`unsplash`) | `access_key` | Composer Stock Photos, Visual Canvas Shot Studio |
+| **Drive Footage Visual Indexer** (`footage_indexer`) | `base_url`, optional `api_token` | Drive Footage Visual Search (`/workspace/<id>/media/drive-indexer/`), MCP footage search & import |
 
 ---
 

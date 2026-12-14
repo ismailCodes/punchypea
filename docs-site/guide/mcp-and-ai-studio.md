@@ -2,11 +2,11 @@
 
 Connect **Claude Desktop, Claude Code, Cursor, OpenAI Codex, Antigravity**, or custom automation scripts directly to your PunchyPea studios over **MCP `2025-03-26` Streamable HTTP** (`POST /api/v1/mcp`).
 
-Open **Organization Settings → MCP & AI Studio** (`/organizations/api-keys/`) as an Org Owner or Admin to manage keys, copy client configurations, inspect all 58 tools, and run live read-only probes.
+Open **Organization Settings → MCP & AI Studio** (`/organizations/api-keys/`) as an Org Owner or Admin to manage keys, copy client configurations, inspect all 61 tools, and run live read-only probes.
 
 <div class="pp-shot-grid">
 
-![MCP & AI Studio console showing 58 MCP tools (24 read, 34 actions), 3+6 resources / 5 prompts, OAuth 2.1 DCR+PKCE endpoints, and multi-workspace API key cards](/images/desktop/mcp-studio.png)
+![MCP & AI Studio console showing MCP tools, 3+6 resources / 5 prompts, OAuth 2.1 DCR+PKCE endpoints, and multi-workspace API key cards](/images/desktop/mcp-studio.png)
 
 ![MCP & AI Studio rendered on mobile viewport](/images/mobile/mcp-studio-mobile.png)
 
@@ -112,9 +112,9 @@ bearer_token_env_var = "PUNCHYPEA_API_KEY"
 }
 ```
 
-## Tools Explorer (58 Tools, 3+6 Resources, 5 Prompts)
+## Tools Explorer (61 Tools, 3+6 Resources, 5 Prompts)
 
-Open the **Tools, Resources & Prompts (58)** tab to filter all **58 tools** (`24` read-only + `34` actions) by category or access level, view MCP `2025-03-26` annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), inspect full JSON input schemas, and copy resource URIs or built-in workflow prompts.
+Open the **Tools, Resources & Prompts (61)** tab to filter all **61 tools** (`26` read-only + `35` actions) by category or access level, view MCP `2025-03-26` annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), inspect full JSON input schemas, and copy resource URIs or built-in workflow prompts.
 
 ![Interactive MCP Explorer showing searchable tools, Read/Write badges, JSON input schema inspector, Resources, and 5 Workflow Prompts](/images/desktop/mcp-explorer.png)
 

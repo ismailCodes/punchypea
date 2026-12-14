@@ -33,7 +33,7 @@ Every stage in that flow is also addressable by external AI assistants over [MCP
 ### 2. Built for Creators, Agencies, and Self-Hosters
 - **Creators & video producers:** Pair a Milanote-style spatial **Visual Canvas** with cinematography **Shot Inspiration** and the **1-Click Shot Clipper** (saving reference stills with framing, lighting, lens, and set notes into your Media Library), then promote approved cuts directly into the Composer and track YouTube `publishAt` dates with `sync_youtube_schedule`.
 - **Boutique agencies:** Govern teams across **6 built-in roles** and **13 granular permissions**, route drafts through **Internal + Client** approval stages, stream **720p review proxies** over `HTTP 206`, and send **30-day passwordless magic links** to external reviewers.
-- **AI-first teams:** Connect **Claude Desktop** via native **OAuth 2.1 + PKCE**, or generate scoped `bb_studio_` keys for **Claude Code, Cursor, Codex, and Antigravity** spanning one, selected, or all accessible workspaces across **58 tools**.
+- **AI-first teams:** Connect **Claude Desktop** via native **OAuth 2.1 + PKCE**, or generate scoped `bb_studio_` keys for **Claude Code, Cursor, Codex, and Antigravity** spanning one, selected, or all accessible workspaces across **61 tools**.
 
 ### 3. Self-Hosting Trade-Off
 Because PunchyPea talks directly to first-party APIs (Meta, Google, TikTok, LinkedIn, Pinterest, Bluesky, Mastodon, DEV.to) instead of routing through a third-party SaaS aggregator, **you configure your own developer app credentials** in `.env` or Django Admin during initial setup. In return, you own your database, media storage, OAuth tokens (encrypted at rest), and publishing pipeline with no recurring SaaS fees.

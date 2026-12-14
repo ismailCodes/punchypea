@@ -4,7 +4,7 @@ layout: home
 hero:
   name: PunchyPea
   text: Plan shoots, publish across 11 platforms, and run your own studio.
-  tagline: Open-source Visual Canvas, Ideas board, direct social publishing, video approvals, and a 58-tool MCP 2025-03-26 server under GNU AGPL-3.0.
+  tagline: Open-source Visual Canvas, Ideas board, direct social publishing, video approvals, and a 61-tool MCP 2025-03-26 server under GNU AGPL-3.0.
   image:
     src: /logo.svg
     alt: PunchyPea Studio mark
@@ -28,7 +28,7 @@ features:
     link: /guide/visual-canvas
     linkText: Explore Visual Canvas
   - title: Multi-Workspace MCP & AI Studio
-    details: Streamable HTTP MCP 2025-03-26 endpoint (/api/v1/mcp) with 58 annotated tools, 3+6 resources, 5 prompts, OAuth 2.1 PKCE + DCR, and 1-click configs for Claude, Cursor, Codex, and Antigravity.
+    details: Streamable HTTP MCP 2025-03-26 endpoint (/api/v1/mcp) with 61 annotated tools, 3+6 resources, 5 prompts, OAuth 2.1 PKCE + DCR, and 1-click configs for Claude, Cursor, Codex, and Antigravity.
     link: /guide/mcp-and-ai-studio
     linkText: Configure MCP Agents
   - title: Ideas Kanban & Column Gate
@@ -51,7 +51,7 @@ features:
 
 <div class="pp-pill-strip">
   <span class="pp-pill pp-pill--dark">GNU AGPL-3.0</span>
-  <span class="pp-pill pp-pill--green">58 MCP Tools · OAuth 2.1 + PKCE</span>
+  <span class="pp-pill pp-pill--green">61 MCP Tools · OAuth 2.1 + PKCE</span>
   <span class="pp-pill">11 Social Platforms · 13 Connectors</span>
   <span class="pp-pill">No Seat or Channel Fees</span>
   <a class="pp-pill" href="https://punchypea.doublebr.me" target="_blank" rel="noopener">Live Website ↗</a>
@@ -74,7 +74,7 @@ Pick the path that fits what you are doing today:
 
 ![PunchyPea Visual Canvas with columns, nested sub-board portal, SVG connectors, and clipped shot reference cards](/images/desktop/canvas-board.png)
 
-![PunchyPea MCP & AI Studio showing 58 tools, 3+6 resources, 5 prompts, and OAuth 2.1 endpoints](/images/desktop/mcp-studio.png)
+![PunchyPea MCP & AI Studio showing 61-tool architecture, 3+6 resources, 5 prompts, and OAuth 2.1 endpoints](/images/desktop/mcp-studio.png)
 
 </div>
 
