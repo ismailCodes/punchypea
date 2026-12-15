@@ -23,6 +23,7 @@
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-1f1f1f.svg" alt="Python 3.12+"></a>
   <a href="https://www.djangoproject.com/"><img src="https://img.shields.io/badge/Django-5.x-1f1f1f.svg" alt="Django 5.x"></a>
   <a href="https://punchypea.doublebr.me/docs/guide/mcp-and-ai-studio"><img src="https://img.shields.io/badge/MCP-2025--03--26%20(61%20Tools)-166534.svg" alt="MCP 2025-03-26 (61 Tools)"></a>
+  <a href="https://glama.ai/mcp/servers/ismailCodes/punchypea"><img src="https://glama.ai/mcp/servers/ismailCodes/punchypea/badges/score.svg" alt="PunchyPea MCP server rated on Glama"></a>
 </p>
 
 <p align="center">
@@ -873,6 +874,12 @@ The server is at `{APP_URL}/api/v1/mcp` and supports two authentication modes. P
 claude mcp add --transport http punchypea {APP_URL}/api/v1/mcp \
   --header "Authorization: Bearer bb_studio_..."
 ```
+
+### Glama MCP Directory & Online Inspector
+
+PunchyPea is indexed in the [Glama MCP Server Directory](https://glama.ai/mcp/servers/ismailCodes/punchypea), where you can browse all 61 MCP tools, review the live Glama quality & maintenance rating, and test endpoints online using [MCP Inspector](https://glama.ai/mcp/inspector) before self-hosting:
+
+[![ismailCodes/punchypea MCP server](https://glama.ai/mcp/servers/ismailCodes/punchypea/badges/score.svg)](https://glama.ai/mcp/servers/ismailCodes/punchypea)
 
 ---
 
